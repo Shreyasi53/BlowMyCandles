@@ -75,11 +75,16 @@ function buildPixelSprites(img) {
   }
   bCtx.putImageData(imageData, 0, 0);
 
-  // Locate closed eyelash centers on the 128x128 chibi grid
-  const leftEye = findDarkestCenter(data, w, 38, 54, 50, 64);
-  const rightEye = findDarkestCenter(data, w, 72, 88, 50, 64);
+  // Sample her exact skin tone from the nose bridge (64, 58)
+  const noseIdx = (58 * w + 64) * 4;
+  const skinColor = `rgb(${data[noseIdx]}, ${data[noseIdx + 1]}, ${data[noseIdx + 2]})`;
 
-  // Build 4-frame listening nod sheet (400% width)
+  // Exact centered eye-socket positions on the 128x128 chibi grid
+  const leftEye = { x: 51, y: 58 };
+  const rightEye = { x: 77, y: 58 };
+
+  // Build 4-frame listening nod sheet (400% width):
+  // Keep bottom hands/shoulders anchored while only the head nods down 0, 2, 3, 2 px!
   const listenSheet = document.createElement('canvas');
   listenSheet.width = w * 4;
   listenSheet.height = h;
@@ -87,7 +92,11 @@ function buildPixelSprites(img) {
   lCtx.imageSmoothingEnabled = false;
   const nodOffsets = [0, 2, 3, 2];
   nodOffsets.forEach((dy, f) => {
-    lCtx.drawImage(baseCanvas, f * w, dy);
+    const ox = f * w;
+    // Lower body / folded hands anchored at bottom
+    lCtx.drawImage(baseCanvas, 0, 78, w, h - 78, ox, 78, w, h - 78);
+    // Head & headphones nod down smoothly
+    lCtx.drawImage(baseCanvas, 0, 0, w, 82, ox, dy, w, 82);
   });
 
   // Build 5-frame reaction sheet with open eyes & distinct expressions (500% width)
@@ -102,47 +111,51 @@ function buildPixelSprites(img) {
     rCtx.drawImage(baseCanvas, ox, 0);
 
     const drawOpenEye = (cx, cy, pupilDx = 0) => {
-      // Skin cover over closed eyelash
-      rCtx.fillStyle = '#ffe2c6';
-      rCtx.fillRect(ox + cx - 6, cy - 4, 13, 8);
+      // Cover the entire closed-eyelash arc (including inner/outer tips) with skin tone
+      rCtx.fillStyle = skinColor;
+      rCtx.fillRect(ox + cx - 10, cy - 6, 20, 12);
       // White sclera
       rCtx.fillStyle = '#ffffff';
-      rCtx.fillRect(ox + cx - 4, cy - 2, 9, 6);
+      rCtx.fillRect(ox + cx - 5, cy - 3, 10, 7);
       // Crisp dark upper lash
       rCtx.fillStyle = '#1c1221';
-      rCtx.fillRect(ox + cx - 5, cy - 3, 10, 2);
-      // Pupil
-      rCtx.fillStyle = '#24172b';
-      rCtx.fillRect(ox + cx - 2 + pupilDx, cy - 1, 5, 5);
-      // White catchlight
+      rCtx.fillRect(ox + cx - 6, cy - 4, 12, 2);
+      // Dark brown-plum iris / pupil
+      rCtx.fillStyle = '#2d1b33';
+      rCtx.fillRect(ox + cx - 3 + pupilDx, cy - 2, 6, 6);
+      // White pixel catchlight
       rCtx.fillStyle = '#ffffff';
-      rCtx.fillRect(ox + cx - 2 + pupilDx, cy - 1, 2, 2);
+      rCtx.fillRect(ox + cx - 3 + pupilDx, cy - 2, 2, 2);
     };
 
     if (f === 0) {
+      // Curious: wide open eyes glancing left
       drawOpenEye(leftEye.x, leftEye.y, -2);
       drawOpenEye(rightEye.x, rightEye.y, -2);
     } else if (f === 1) {
+      // Shy: open eyes + soft blush
       drawOpenEye(leftEye.x, leftEye.y, 0);
       drawOpenEye(rightEye.x, rightEye.y, 0);
-      rCtx.fillStyle = '#ff8fab';
-      rCtx.fillRect(ox + leftEye.x - 6, leftEye.y + 7, 10, 4);
-      rCtx.fillRect(ox + rightEye.x - 4, rightEye.y + 7, 10, 4);
+      rCtx.fillStyle = '#ff9ebb';
+      rCtx.fillRect(ox + leftEye.x - 6, leftEye.y + 6, 10, 3);
+      rCtx.fillRect(ox + rightEye.x - 4, rightEye.y + 6, 10, 3);
     } else if (f === 2) {
-      // Playful wink
+      // Playful wink: left eye open, right eye stays closed smile
       drawOpenEye(leftEye.x, leftEye.y, 0);
     } else if (f === 3) {
+      // Happy: bright open eyes + gold sparkles
       drawOpenEye(leftEye.x, leftEye.y, 0);
       drawOpenEye(rightEye.x, rightEye.y, 0);
       rCtx.fillStyle = '#ffd43b';
       rCtx.fillRect(ox + leftEye.x - 10, leftEye.y - 7, 4, 4);
       rCtx.fillRect(ox + rightEye.x + 7, rightEye.y - 7, 4, 4);
     } else {
+      // Besties: bright open eyes + soft blush
       drawOpenEye(leftEye.x, leftEye.y, 0);
       drawOpenEye(rightEye.x, rightEye.y, 0);
-      rCtx.fillStyle = '#ff8fab';
-      rCtx.fillRect(ox + leftEye.x - 6, leftEye.y + 7, 10, 4);
-      rCtx.fillRect(ox + rightEye.x - 4, rightEye.y + 7, 10, 4);
+      rCtx.fillStyle = '#ff9ebb';
+      rCtx.fillRect(ox + leftEye.x - 6, leftEye.y + 6, 10, 3);
+      rCtx.fillRect(ox + rightEye.x - 4, rightEye.y + 6, 10, 3);
     }
   }
 
