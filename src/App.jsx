@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import Cake3D from './components/Cake3D';
 import PixelGirl from './components/PixelGirl';
-import ReleaseNotes from './components/ReleaseNotes';
 import WishBox from './components/WishBox';
 import { useMicBlow } from './hooks/useMicBlow';
 
@@ -30,7 +29,6 @@ export default function App() {
   const [candlesLit, setCandlesLit] = useState(true);
   const [sliceOut, setSliceOut] = useState(false);
   const [showSlicePopup, setShowSlicePopup] = useState(false);
-  const [showNotes, setShowNotes] = useState(false);
   const [mobileWishesOpen, setMobileWishesOpen] = useState(false);
   const popupTimerRef = useRef(null);
 
@@ -89,9 +87,6 @@ export default function App() {
                 >
                   {isListening ? 'Stop mic' : 'Blow with mic'}
                 </button>
-                <button type="button" className="px-btn sm lavender" onClick={() => setShowNotes(true)}>
-                  Me v2.0
-                </button>
               </div>
             ) : (
               <div className="btn-row">
@@ -102,9 +97,6 @@ export default function App() {
                 )}
                 <button type="button" className="px-btn lavender" onClick={handleRelight}>
                   Relight candles
-                </button>
-                <button type="button" className="px-btn sm" onClick={() => setShowNotes(true)}>
-                  Me v2.0
                 </button>
               </div>
             )}
@@ -157,8 +149,6 @@ export default function App() {
         sliceOut={sliceOut}
         showSliceMessage={showSlicePopup}
       />
-
-      {showNotes && <ReleaseNotes onClose={() => setShowNotes(false)} />}
     </div>
   );
 }

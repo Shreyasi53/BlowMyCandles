@@ -1,6 +1,6 @@
 :root {
-  --cream: #fff9f4;
-  --cream-soft: #fff3ea;
+  --cream: #fff8dc;
+  --cream-soft: #fff3c4;
   --pink: #ffd8e6;
   --pink-accent: #ff7fa8;
   --lavender: #ebe2ff;
@@ -36,10 +36,10 @@ body {
 
 body {
   background:
-    radial-gradient(circle at 15% 15%, rgba(255, 216, 230, 0.55), transparent 45%),
-    radial-gradient(circle at 85% 20%, rgba(235, 226, 255, 0.6), transparent 45%),
-    radial-gradient(circle at 50% 90%, rgba(215, 245, 230, 0.55), transparent 50%),
-    linear-gradient(160deg, #fffaf6 0%, #fff4f8 55%, #f7f3ff 100%);
+    radial-gradient(circle at 18% 18%, rgba(255, 236, 168, 0.55), transparent 48%),
+    radial-gradient(circle at 84% 22%, rgba(255, 224, 178, 0.45), transparent 48%),
+    radial-gradient(circle at 50% 88%, rgba(255, 245, 204, 0.7), transparent 52%),
+    linear-gradient(160deg, #fffdf0 0%, #fff7d6 55%, #fef2c8 100%);
   background-attachment: fixed;
   min-height: 100dvh;
 }
@@ -887,15 +887,25 @@ body {
 }
 
 @media (max-width: 767px) {
+  .cake-zone {
+    justify-content: center;
+    padding-top: 26px;
+  }
+
+  .cake-canvas-stage {
+    margin-top: 12px;
+    height: 44dvh;
+  }
+
   .pixel-girl-dock {
-    --pet-width: 82px;
+    --pet-width: 132px;
     left: 10px;
     bottom: 4px;
   }
 
   .girl-bubble {
-    min-width: 165px;
-    max-width: 215px;
+    min-width: 175px;
+    max-width: 225px;
     padding: 6px 9px;
   }
 
