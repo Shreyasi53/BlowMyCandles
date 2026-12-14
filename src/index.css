@@ -326,7 +326,7 @@ body {
 
 @media (min-width: 900px) {
   .pixel-panel {
-    margin-bottom: 54px;
+    margin-bottom: 0;
   }
 }
 
@@ -500,17 +500,17 @@ body {
   color: #c92a5e;
 }
 
-/* Bottom-right interactive MusicPet girl */
+/* Bottom-left interactive MusicPet girl */
 .pixel-girl-dock {
   --pet-width: clamp(120px, 13vw, 152px);
   position: fixed;
-  right: 16px;
+  left: 16px;
   bottom: 0;
   z-index: 30;
   user-select: none;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   pointer-events: none;
 }
 
@@ -670,8 +670,9 @@ body {
 .girl-bubble {
   position: absolute;
   bottom: calc(var(--pet-width) + 6px);
-  right: 0;
-  min-width: 205px;
+  left: 0;
+  min-width: 215px;
+  max-width: 280px;
   background: #ffffff;
   border: 1px solid var(--card-border);
   border-radius: 10px;
@@ -697,7 +698,7 @@ body {
   content: '';
   position: absolute;
   bottom: -7px;
-  right: 28px;
+  left: 28px;
   width: 12px;
   height: 12px;
   background: #ffffff;

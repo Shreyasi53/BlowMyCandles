@@ -67,28 +67,9 @@ export default function App() {
 
   return (
     <div className="pixel-shell">
-      <header className="top-bar">
-        <div className="brand-group">
-          <span className="brand-badge">v2.0</span>
-          <h1 className="brand-title">Blow My Candles</h1>
-        </div>
-
-        <button type="button" className="px-btn pink sm" onClick={() => setShowNotes(true)}>
-          Me v2.0 Notes
-        </button>
-      </header>
-
       <main className="split-grid">
         {/* Left Side: Open Pastel Cake Area */}
-        <section className="cake-zone" aria-label="Pixel Birthday Cake">
-          <div className="cake-hint-pill">
-            {candlesLit
-              ? 'Click candles or blow into mic!'
-              : sliceOut
-                ? 'Enjoy your slice!'
-                : 'Touch the cake for a slice!'}
-          </div>
-
+        <section className="cake-zone" aria-label="Birthday Cake">
           <Cake3D
             candlesLit={candlesLit}
             sliceOut={sliceOut}
@@ -106,6 +87,9 @@ export default function App() {
                 >
                   {isListening ? 'Stop mic' : 'Blow with mic'}
                 </button>
+                <button type="button" className="px-btn sm lavender" onClick={() => setShowNotes(true)}>
+                  Me v2.0
+                </button>
               </div>
             ) : (
               <div className="btn-row">
@@ -116,6 +100,9 @@ export default function App() {
                 )}
                 <button type="button" className="px-btn lavender" onClick={handleRelight}>
                   Relight candles
+                </button>
+                <button type="button" className="px-btn sm" onClick={() => setShowNotes(true)}>
+                  Me v2.0
                 </button>
               </div>
             )}
@@ -130,19 +117,6 @@ export default function App() {
               </div>
             )}
 
-            {showSlicePopup && (
-              <div className="slice-popup" role="status">
-                <p>Here&apos;s the sweetest piece of my day, for you 🍰</p>
-                <button
-                  type="button"
-                  className="px-btn sm mint"
-                  onClick={() => setShowSlicePopup(false)}
-                >
-                  Aww, thanks!
-                </button>
-              </div>
-            )}
-
             {error && <p className="cake-status-msg">{error}</p>}
           </div>
         </section>
@@ -151,7 +125,11 @@ export default function App() {
         <WishBox />
       </main>
 
-      <PixelGirl />
+      <PixelGirl
+        candlesLit={candlesLit}
+        sliceOut={sliceOut}
+        showSliceMessage={showSlicePopup}
+      />
 
       {showNotes && <ReleaseNotes onClose={() => setShowNotes(false)} />}
     </div>

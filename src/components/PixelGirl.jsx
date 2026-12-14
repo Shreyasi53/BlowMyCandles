@@ -165,7 +165,7 @@ function buildPixelSprites(img) {
   };
 }
 
-export default function PixelGirl() {
+export default function PixelGirl({ candlesLit, sliceOut, showSliceMessage }) {
   const [sprites, setSprites] = useState(null);
   const [taps, setTaps] = useState(0);
   const [reactionStage, setReactionStage] = useState(0);
@@ -264,6 +264,14 @@ export default function PixelGirl() {
 
   const activeReaction = reactionStage > 0 ? REACTION_LINES[reactionStage - 1] : null;
 
+  const cakeStatusText = showSliceMessage
+    ? "Here's the sweetest piece of my day, for you 🍰"
+    : !candlesLit && !sliceOut
+      ? 'Touch the cake for a slice! 🍰'
+      : candlesLit
+        ? 'Click candles or blow into mic! 🕯️'
+        : 'Make a wish! ✨';
+
   return (
     <div
       className={`pixel-girl-dock ${isPlaying ? 'is-jamming' : ''} ${reactionStage > 0 ? 'is-reacting' : ''}`}
@@ -276,16 +284,13 @@ export default function PixelGirl() {
       {/* Always-visible Speech & Music Bubble (ported from saikat.in MusicPet) */}
       <div className="girl-bubble is-visible" role="status">
         <div className="girl-bubble-text">
-          {activeReaction ? (
-            activeReaction.text
-          ) : hovered ? (
-            HOVER_LINES[hoverIdx]
-          ) : (
-            <span className="girl-track">
-              <strong>Birthday Vibes</strong>
-              <span>Chill Mix</span>
-            </span>
-          )}
+          {activeReaction
+            ? activeReaction.text
+            : showSliceMessage
+              ? cakeStatusText
+              : hovered
+                ? HOVER_LINES[hoverIdx]
+                : cakeStatusText}
         </div>
         <button
           type="button"
