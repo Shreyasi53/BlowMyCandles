@@ -1,148 +1,232 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 
-const STEP = 0.105;
-const VOXEL_SIZE = 0.102;
+const SLICE_START = Math.PI / 8; // 22.5 deg
+const SLICE_LEN = Math.PI / 4; // 45 deg (1/8)
+const MAIN_START = SLICE_START + SLICE_LEN;
+const MAIN_LEN = Math.PI * 2 - SLICE_LEN;
+const SLICE_MID = SLICE_START + SLICE_LEN / 2; // 45 deg (facing camera)
 
 const CANDLE_POSITIONS = [
-  [-0.32, 1.16, -0.25],
-  [0.05, 1.16, -0.38],
-  [-0.36, 1.16, 0.24],
+  [-0.24, 1.04, -0.28],
+  [0.18, 1.04, -0.32],
+  [-0.3, 1.04, 0.16],
 ];
 
-const CANDLE_COLORS = ['#c9f4e2', '#ffd1e3', '#e2d8ff'];
+const CANDLE_COLORS = ['#ffd6e4', '#d7f5e6', '#ebe2ff'];
 
 const STRAWBERRIES = [
-  [-0.18, 1.16, -0.04],
-  [-0.42, 1.16, 0.02],
-  [0.24, 1.16, -0.18],
+  [-0.08, 1.04, -0.06],
+  [-0.36, 1.04, -0.04],
+  [0.26, 1.04, -0.08],
 ];
 
-const SPRINKLES = [
-  { pos: [-0.08, 1.15, 0.28], color: '#c9f4e2' },
-  { pos: [-0.26, 1.15, -0.44], color: '#fff9f0' },
-  { pos: [0.16, 1.15, -0.04], color: '#e2d8ff' },
-  { pos: [-0.48, 1.15, -0.14], color: '#fff9f0' },
-  { pos: [-0.14, 1.15, 0.44], color: '#ffe6a7' },
-];
-
-function ColorInstances({ color, positions }) {
-  const instRef = useRef();
-
-  useEffect(() => {
-    if (!instRef.current) return;
-    const dummy = new THREE.Object3D();
-    positions.forEach((pos, idx) => {
-      dummy.position.set(pos[0], pos[1], pos[2]);
-      dummy.updateMatrix();
-      instRef.current.setMatrixAt(idx, dummy.matrix);
-    });
-    instRef.current.instanceMatrix.needsUpdate = true;
-  }, [positions]);
-
-  return (
-    <instancedMesh ref={instRef} args={[null, null, positions.length]}>
-      <boxGeometry args={[VOXEL_SIZE, VOXEL_SIZE, VOXEL_SIZE]} />
-      <meshLambertMaterial color={color} />
-    </instancedMesh>
-  );
-}
-
-function VoxelBatch({ voxels }) {
-  const colorGroups = useMemo(() => {
-    const map = new Map();
-    for (const v of voxels) {
-      if (!map.has(v.color)) map.set(v.color, []);
-      map.get(v.color).push(v.pos);
-    }
-    return Array.from(map.entries());
-  }, [voxels]);
+function CutFaces({ radius, height, yCenter, startAngle, lenAngle, layers }) {
+  // Creates the two flat interior cut faces of a wedge/cake at startAngle and startAngle + lenAngle
+  const endAngle = startAngle + lenAngle;
 
   return (
     <group>
-      {colorGroups.map(([color, positions]) => (
-        <ColorInstances key={color} color={color} positions={positions} />
+      {[startAngle, endAngle].map((angle, idx) => {
+        const isStart = idx === 0;
+        // Normal points outward from the cut face
+        const rotY = angle + (isStart ? -Math.PI / 2 : Math.PI / 2);
+        const cx = (radius / 2) * Math.sin(angle);
+        const cz = (radius / 2) * Math.cos(angle);
+
+        return (
+          <group key={idx} position={[cx, yCenter, cz]} rotation={[0, rotY, 0]}>
+            {layers.map((layer, lIdx) => (
+              <mesh key={lIdx} position={[0, layer.yOffset, 0]}>
+                <planeGeometry args={[radius, layer.height]} />
+                <meshStandardMaterial color={layer.color} roughness={0.65} side={THREE.DoubleSide} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+function IcingDrips({ radius, yTop, color, count, startAngle, lenAngle }) {
+  const drips = useMemo(() => {
+    const arr = [];
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      const angle = startAngle + t * lenAngle;
+      // Skip drips right on the cut seam
+      if (t < 0.04 || t > 0.96) continue;
+      const len = 0.09 + ((Math.sin(angle * 7 + 1.1) + 1) * 0.065);
+      arr.push({
+        x: Math.sin(angle) * (radius - 0.005),
+        z: Math.cos(angle) * (radius - 0.005),
+        len,
+      });
+    }
+    return arr;
+  }, [radius, count, startAngle, lenAngle]);
+
+  return (
+    <group>
+      {drips.map((d, i) => (
+        <group key={i} position={[d.x, yTop - d.len / 2, d.z]}>
+          <mesh>
+            <cylinderGeometry args={[0.036, 0.032, d.len, 10]} />
+            <meshStandardMaterial color={color} roughness={0.28} />
+          </mesh>
+          <mesh position={[0, -d.len / 2, 0]}>
+            <sphereGeometry args={[0.035, 10, 10]} />
+            <meshStandardMaterial color={color} roughness={0.28} />
+          </mesh>
+        </group>
       ))}
     </group>
   );
 }
 
-function PixelSmoke({ basePosition, index, active }) {
-  const cubeRef = useRef();
+function CreamDollops({ radius, y, count, startAngle, lenAngle }) {
+  const dollops = useMemo(() => {
+    const arr = [];
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      const angle = startAngle + t * lenAngle;
+      arr.push([Math.sin(angle) * radius, y, Math.cos(angle) * radius]);
+    }
+    return arr;
+  }, [radius, y, count, startAngle, lenAngle]);
+
+  return (
+    <group>
+      {dollops.map((pos, i) => (
+        <mesh key={i} position={pos} scale={[1, 0.78, 1]}>
+          <sphereGeometry args={[0.065, 12, 12]} />
+          <meshStandardMaterial color="#fffaf3" roughness={0.45} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Strawberry({ position }) {
+  return (
+    <group position={position}>
+      {/* Plump glossy berry */}
+      <mesh position={[0, 0.065, 0]} scale={[1, 1.18, 1]}>
+        <sphereGeometry args={[0.085, 14, 14]} />
+        <meshStandardMaterial color="#ff4d79" roughness={0.22} />
+      </mesh>
+      {/* Green calyx leaves */}
+      <mesh position={[0, 0.145, 0]} scale={[1.2, 0.35, 1.2]}>
+        <cylinderGeometry args={[0.055, 0.02, 0.05, 6]} />
+        <meshStandardMaterial color="#6bcb9b" roughness={0.5} />
+      </mesh>
+    </group>
+  );
+}
+
+function Sprinkles({ startAngle, lenAngle, y }) {
+  const items = useMemo(() => {
+    const palette = ['#fff9f0', '#b8f0d4', '#dcd0ff', '#ffe29a'];
+    const arr = [];
+    for (let i = 0; i < 14; i++) {
+      const angle = startAngle + ((i + 0.4) / 14) * lenAngle;
+      const r = 0.25 + ((i * 37) % 10) * 0.042;
+      arr.push({
+        pos: [Math.sin(angle) * r, y, Math.cos(angle) * r],
+        rot: [0.1, angle + i, 0.2],
+        color: palette[i % palette.length],
+      });
+    }
+    return arr;
+  }, [startAngle, lenAngle, y]);
+
+  return (
+    <group>
+      {items.map((s, i) => (
+        <mesh key={i} position={s.pos} rotation={s.rot}>
+          <capsuleGeometry args={[0.012, 0.036, 4, 8]} />
+          <meshStandardMaterial color={s.color} roughness={0.35} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function SmokePuff({ basePosition, index, active }) {
+  const meshRef = useRef();
   const progressRef = useRef(0);
   const wasActiveRef = useRef(false);
 
   useFrame((_, delta) => {
-    if (!cubeRef.current) return;
-
-    if (active && !wasActiveRef.current) {
-      progressRef.current = 0;
-    }
+    if (!meshRef.current) return;
+    if (active && !wasActiveRef.current) progressRef.current = 0;
     wasActiveRef.current = active;
 
     if (!active) {
-      cubeRef.current.visible = false;
+      meshRef.current.visible = false;
       return;
     }
 
-    progressRef.current += delta * 0.5;
+    progressRef.current += delta * 0.45;
     const t = progressRef.current;
-
     if (t >= 1) {
-      cubeRef.current.visible = false;
+      meshRef.current.visible = false;
       return;
     }
 
-    cubeRef.current.visible = true;
-    const stepX = Math.round(Math.sin(t * 7 + index) * 2) * 0.025;
-    cubeRef.current.position.set(
-      basePosition[0] + stepX,
-      basePosition[1] + 0.44 + t * 0.85,
-      basePosition[2]
+    meshRef.current.visible = true;
+    meshRef.current.position.set(
+      basePosition[0] + Math.sin(t * 6 + index) * 0.06,
+      basePosition[1] + 0.42 + t * 0.85,
+      basePosition[2] + Math.cos(t * 5 + index) * 0.04
     );
-    const s = 0.075 + t * 0.09;
-    cubeRef.current.scale.set(s, s, s);
-    cubeRef.current.material.opacity = (1 - t) * 0.72;
+    meshRef.current.scale.setScalar(0.04 + t * 0.12);
+    meshRef.current.material.opacity = (1 - t) * 0.45;
   });
 
   return (
-    <mesh ref={cubeRef} visible={false}>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshBasicMaterial color="#cfc6dc" transparent opacity={0.7} depthWrite={false} />
+    <mesh ref={meshRef} visible={false}>
+      <sphereGeometry args={[1, 10, 10]} />
+      <meshStandardMaterial color="#e5dce8" transparent opacity={0.4} depthWrite={false} />
     </mesh>
   );
 }
 
-function VoxelCandle({ position, color, index, lit, onBlow }) {
-  const flameGroupRef = useRef();
-  const tipRef = useRef();
+function SmoothCandle({ position, color, index, lit, onBlow }) {
+  const flameRef = useRef();
+  const coreRef = useRef();
+  const lightRef = useRef();
 
   useFrame(({ clock }) => {
     if (!lit) return;
-    const t = clock.getElapsedTime() + index * 1.7;
-    const step = Math.floor(t * 10);
-    const flickerY = 1 + (step % 3 === 0 ? 0.24 : step % 2 === 0 ? -0.08 : 0.08);
-    const shiftX = step % 4 === 0 ? 0.012 : step % 4 === 2 ? -0.012 : 0;
+    const t = clock.getElapsedTime() + index * 1.4;
+    const flicker = 1 + Math.sin(t * 11) * 0.09 + Math.sin(t * 21) * 0.05;
+    const sway = Math.sin(t * 7) * 0.012;
 
-    if (flameGroupRef.current) {
-      flameGroupRef.current.scale.set(1, flickerY, 1);
-      flameGroupRef.current.position.set(position[0] + shiftX, position[1] + 0.39, position[2]);
+    if (flameRef.current) {
+      flameRef.current.scale.set(0.045 * flicker, 0.1 * flicker, 0.045 * flicker);
+      flameRef.current.position.set(position[0] + sway, position[1] + 0.44, position[2]);
     }
-    if (tipRef.current) {
-      tipRef.current.position.y = 0.14 + (step % 2) * 0.03;
+    if (coreRef.current) {
+      coreRef.current.scale.set(0.022 * flicker, 0.06 * flicker, 0.022 * flicker);
+      coreRef.current.position.set(position[0] + sway, position[1] + 0.42, position[2]);
+    }
+    if (lightRef.current) {
+      lightRef.current.intensity = 0.65 + Math.sin(t * 13) * 0.16;
     }
   });
 
-  const handleCandleClick = (e) => {
+  const handleClick = (e) => {
     e.stopPropagation();
     if (lit) onBlow();
   };
 
   return (
     <group
-      onClick={handleCandleClick}
+      onClick={handleClick}
       onPointerOver={() => {
         if (lit) document.body.style.cursor = 'pointer';
       }}
@@ -150,167 +234,147 @@ function VoxelCandle({ position, color, index, lit, onBlow }) {
         document.body.style.cursor = 'auto';
       }}
     >
-      {/* Candle stick */}
       <mesh position={[position[0], position[1] + 0.17, position[2]]}>
-        <boxGeometry args={[0.1, 0.34, 0.1]} />
-        <meshLambertMaterial color={color} />
+        <cylinderGeometry args={[0.04, 0.042, 0.34, 16]} />
+        <meshStandardMaterial color={color} roughness={0.35} />
+      </mesh>
+      <mesh position={[position[0], position[1] + 0.36, position[2]]}>
+        <cylinderGeometry args={[0.007, 0.007, 0.045, 8]} />
+        <meshStandardMaterial color="#463244" />
       </mesh>
 
-      {/* Pixel wick */}
-      <mesh position={[position[0], position[1] + 0.365, position[2]]}>
-        <boxGeometry args={[0.028, 0.055, 0.028]} />
-        <meshBasicMaterial color="#2f223d" />
-      </mesh>
-
-      {/* Flickering pixel flame */}
       {lit && (
-        <group ref={flameGroupRef} position={[position[0], position[1] + 0.39, position[2]]}>
-          <mesh position={[0, 0.045, 0]}>
-            <boxGeometry args={[0.1, 0.1, 0.1]} />
-            <meshBasicMaterial color="#ff8c24" />
+        <>
+          <mesh ref={flameRef} position={[position[0], position[1] + 0.44, position[2]]}>
+            <sphereGeometry args={[1, 12, 12]} />
+            <meshBasicMaterial color="#ff9f43" />
           </mesh>
-          <mesh position={[0, 0.06, 0]}>
-            <boxGeometry args={[0.065, 0.1, 0.065]} />
-            <meshBasicMaterial color="#fff394" />
+          <mesh ref={coreRef} position={[position[0], position[1] + 0.42, position[2]]}>
+            <sphereGeometry args={[1, 10, 10]} />
+            <meshBasicMaterial color="#fff7c2" />
           </mesh>
-          <mesh ref={tipRef} position={[0, 0.14, 0]}>
-            <boxGeometry args={[0.05, 0.06, 0.05]} />
-            <meshBasicMaterial color="#ffae42" />
-          </mesh>
-        </group>
+          <pointLight
+            ref={lightRef}
+            position={[position[0], position[1] + 0.5, position[2]]}
+            color="#ffd180"
+            intensity={0.7}
+            distance={2.6}
+            decay={2}
+          />
+        </>
       )}
 
-      {/* Pixel smoke cubes */}
-      <PixelSmoke basePosition={position} index={index} active={!lit} />
-      <PixelSmoke
-        basePosition={[position[0] + 0.03, position[1] + 0.08, position[2] - 0.02]}
-        index={index + 4}
-        active={!lit}
-      />
+      <SmokePuff basePosition={position} index={index} active={!lit} />
     </group>
   );
 }
 
-function VoxelStrawberry({ position }) {
+function CakeSection({ startAngle, lenAngle, isSlice }) {
+  const bottomLayers = useMemo(
+    () => [
+      { yOffset: -0.17, height: 0.18, color: '#f9d5e5' }, // Strawberry sponge
+      { yOffset: 0.0, height: 0.16, color: '#fff9f2' }, // Whipped cream
+      { yOffset: 0.17, height: 0.18, color: '#f9d5e5' }, // Strawberry sponge
+    ],
+    []
+  );
+
+  const topLayers = useMemo(
+    () => [
+      { yOffset: -0.13, height: 0.16, color: '#ffeccf' }, // Vanilla sponge
+      { yOffset: 0.0, height: 0.1, color: '#ffc2d9' }, // Berry cream
+      { yOffset: 0.13, height: 0.16, color: '#ffeccf' }, // Vanilla sponge
+    ],
+    []
+  );
+
   return (
-    <group position={position}>
-      <mesh position={[0, 0.045, 0]}>
-        <boxGeometry args={[0.12, 0.1, 0.12]} />
-        <meshLambertMaterial color="#ff5c8a" />
+    <group>
+      {/* Bottom Tier (r = 1.12, h = 0.52, yCenter = 0.28) */}
+      <mesh position={[0, 0.28, 0]}>
+        <cylinderGeometry args={[1.12, 1.14, 0.52, 42, 1, false, startAngle, lenAngle]} />
+        <meshStandardMaterial color="#f5e6ff" roughness={0.45} />
       </mesh>
-      <mesh position={[0, 0.11, 0]}>
-        <boxGeometry args={[0.08, 0.04, 0.08]} />
-        <meshLambertMaterial color="#ff759c" />
+      <CutFaces
+        radius={1.12}
+        height={0.52}
+        yCenter={0.28}
+        startAngle={startAngle}
+        lenAngle={lenAngle}
+        layers={bottomLayers}
+      />
+      {/* Bottom cream & mint rim */}
+      <mesh position={[0, 0.54, 0]}>
+        <cylinderGeometry args={[1.13, 1.13, 0.05, 42, 1, false, startAngle, lenAngle]} />
+        <meshStandardMaterial color="#d7f5e6" roughness={0.3} />
       </mesh>
-      <mesh position={[0, 0.14, 0]}>
-        <boxGeometry args={[0.09, 0.035, 0.09]} />
-        <meshLambertMaterial color="#7fdcb6" />
+      <IcingDrips
+        radius={1.13}
+        yTop={0.52}
+        color="#d7f5e6"
+        count={isSlice ? 3 : 18}
+        startAngle={startAngle}
+        lenAngle={lenAngle}
+      />
+      <CreamDollops
+        radius={1.15}
+        y={0.05}
+        count={isSlice ? 3 : 20}
+        startAngle={startAngle}
+        lenAngle={lenAngle}
+      />
+
+      {/* Top Tier (r = 0.78, h = 0.44, yCenter = 0.78) */}
+      <mesh position={[0, 0.78, 0]}>
+        <cylinderGeometry args={[0.78, 0.8, 0.44, 36, 1, false, startAngle, lenAngle]} />
+        <meshStandardMaterial color="#fff4e6" roughness={0.45} />
       </mesh>
+      <CutFaces
+        radius={0.78}
+        height={0.44}
+        yCenter={0.78}
+        startAngle={startAngle}
+        lenAngle={lenAngle}
+        layers={topLayers}
+      />
+
+      {/* Glossy Strawberry Pink Top Icing */}
+      <mesh position={[0, 1.0, 0]}>
+        <cylinderGeometry args={[0.79, 0.79, 0.07, 36, 1, false, startAngle, lenAngle]} />
+        <meshStandardMaterial color="#ff9ebb" roughness={0.24} />
+      </mesh>
+      <IcingDrips
+        radius={0.79}
+        yTop={0.97}
+        color="#ff9ebb"
+        count={isSlice ? 3 : 15}
+        startAngle={startAngle}
+        lenAngle={lenAngle}
+      />
+      <CreamDollops
+        radius={0.68}
+        y={1.06}
+        count={isSlice ? 2 : 12}
+        startAngle={startAngle}
+        lenAngle={lenAngle}
+      />
+      <Sprinkles startAngle={startAngle} lenAngle={lenAngle} y={1.045} />
     </group>
   );
 }
 
-function buildTwoTierCakeVoxels() {
-  const main = [];
-  const slice = [];
-
-  for (let gx = -11; gx <= 11; gx++) {
-    for (let gz = -11; gz <= 11; gz++) {
-      const dist = Math.sqrt(gx * gx + gz * gz);
-      if (dist > 10.3) continue;
-
-      let angle = Math.atan2(gz, gx);
-      if (angle < 0) angle += Math.PI * 2;
-
-      // Narrow ~1/8 wedge (45 deg) facing the viewer (22.5 deg to 67.5 deg)
-      const isSlice = angle >= Math.PI / 8 && angle < (3 * Math.PI) / 8;
-      const target = isSlice ? slice : main;
-
-      const px = gx * STEP;
-      const pz = gz * STEP;
-
-      // Bottom tier (gy 0..5)
-      const isBottomOuter = dist >= 9.15;
-      const bottomDrip = Math.sin(angle * 7 + 0.4) > 0.15;
-
-      for (let gy = 0; gy <= 5; gy++) {
-        const py = gy * STEP + 0.06;
-        let color;
-
-        if (isBottomOuter) {
-          if (gy === 5) {
-            color = '#c9f4e2'; // Mint top rim
-          } else if (gy === 4 && bottomDrip) {
-            color = '#c9f4e2'; // Uneven mint drip
-          } else {
-            color = '#e2d8ff'; // Solid pastel lavender side
-          }
-        } else {
-          // Inner cream & lavender layers visible when slice slides out
-          if (gy === 2 || gy === 5) {
-            color = '#fff9f0'; // Cream filling
-          } else if (gy === 3 || gy === 4) {
-            color = '#ffd1e3'; // Baby pink sponge
-          } else {
-            color = '#d5c7ff'; // Lavender sponge
-          }
-        }
-
-        target.push({ pos: [px, py, pz], color });
-      }
-
-      // Top tier (smaller round tier, dist <= 7.2, gy 6..10)
-      if (dist <= 7.2) {
-        const isTopOuter = dist >= 6.1;
-        const drip1 = Math.sin(angle * 6 + 1.2) > -0.15;
-        const drip2 = Math.sin(angle * 10 + 0.5) > 0.45;
-
-        for (let gy = 6; gy <= 10; gy++) {
-          const py = gy * STEP + 0.06;
-          let color;
-
-          if (gy === 10) {
-            color = '#ffa6ca'; // Solid baby-pink top icing
-          } else if (isTopOuter) {
-            if (gy === 9 && drip1) {
-              color = '#ffa6ca'; // Uneven pink drip
-            } else if (gy === 8 && drip2) {
-              color = '#ffa6ca'; // Deeper pink drip
-            } else {
-              color = '#fff6e8'; // Soft cream side
-            }
-          } else {
-            // Inner cream & sponge layers
-            if (gy === 8) {
-              color = '#ffd1e3'; // Pink cream layer
-            } else {
-              color = '#fff9f0'; // Cream sponge
-            }
-          }
-
-          target.push({ pos: [px, py, pz], color });
-        }
-      }
-    }
-  }
-
-  return { main, slice };
-}
-
-function VoxelCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
-  const { main, slice } = useMemo(() => buildTwoTierCakeVoxels(), []);
+function TastyCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
   const sliceGroupRef = useRef();
   const slideRef = useRef(0);
 
   useFrame((_, delta) => {
-    const target = sliceOut ? 1.05 : 0;
-    slideRef.current = THREE.MathUtils.lerp(slideRef.current, target, Math.min(1, delta * 5.5));
+    const target = sliceOut ? 1.15 : 0;
+    slideRef.current = THREE.MathUtils.lerp(slideRef.current, target, Math.min(1, delta * 5.2));
     if (sliceGroupRef.current) {
-      // Slide out along 45 deg (cos(45)=0.707, sin(45)=0.707) toward the viewer
       sliceGroupRef.current.position.set(
-        slideRef.current * 0.707,
+        Math.sin(SLICE_MID) * slideRef.current,
         0,
-        slideRef.current * 0.707
+        Math.cos(SLICE_MID) * slideRef.current
       );
     }
   });
@@ -323,32 +387,32 @@ function VoxelCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
   };
 
   return (
-    <group position={[-0.12, -0.5, -0.12]}>
-      {/* Main Round Voxel Plate */}
+    <group position={[-0.1, -0.46, -0.1]}>
+      {/* Porcelain Cake Stand */}
       <mesh position={[0, -0.04, 0]}>
-        <cylinderGeometry args={[1.38, 1.32, 0.08, 24]} />
-        <meshLambertMaterial color="#fff9f0" />
+        <cylinderGeometry args={[1.4, 1.34, 0.08, 40]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.22} />
       </mesh>
-      <mesh position={[0, -0.09, 0]}>
-        <cylinderGeometry args={[1.42, 1.38, 0.04, 24]} />
-        <meshLambertMaterial color="#d9cbe0" />
+      <mesh position={[0, -0.08, 0]}>
+        <cylinderGeometry args={[1.43, 1.4, 0.03, 40]} />
+        <meshStandardMaterial color="#f5d08a" roughness={0.3} metalness={0.35} />
       </mesh>
 
       {/* Small plate for the slid-out slice */}
       {sliceOut && (
-        <group position={[1.15, -0.04, 1.15]}>
+        <group position={[Math.sin(SLICE_MID) * 1.65, -0.04, Math.cos(SLICE_MID) * 1.65]}>
           <mesh>
-            <cylinderGeometry args={[0.56, 0.52, 0.07, 18]} />
-            <meshLambertMaterial color="#fff9f0" />
+            <cylinderGeometry args={[0.64, 0.58, 0.06, 28]} />
+            <meshStandardMaterial color="#ffffff" roughness={0.22} />
           </mesh>
-          <mesh position={[0, -0.045, 0]}>
-            <cylinderGeometry args={[0.59, 0.56, 0.03, 18]} />
-            <meshLambertMaterial color="#d9cbe0" />
+          <mesh position={[0, -0.035, 0]}>
+            <cylinderGeometry args={[0.66, 0.64, 0.02, 28]} />
+            <meshStandardMaterial color="#f5d08a" roughness={0.3} metalness={0.35} />
           </mesh>
         </group>
       )}
 
-      {/* Main Cake Body */}
+      {/* Main 7/8 Cake */}
       <group
         onClick={handleCakeBodyClick}
         onPointerOver={() => {
@@ -358,10 +422,10 @@ function VoxelCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
           document.body.style.cursor = 'auto';
         }}
       >
-        <VoxelBatch voxels={main} />
+        <CakeSection startAngle={MAIN_START} lenAngle={MAIN_LEN} isSlice={false} />
       </group>
 
-      {/* Narrow 1/8 Wedge Slice */}
+      {/* 1/8 Wedge Slice */}
       <group
         ref={sliceGroupRef}
         onClick={handleCakeBodyClick}
@@ -372,25 +436,17 @@ function VoxelCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
           document.body.style.cursor = 'auto';
         }}
       >
-        <VoxelBatch voxels={slice} />
+        <CakeSection startAngle={SLICE_START} lenAngle={SLICE_LEN} isSlice />
       </group>
 
-      {/* Voxel Strawberries on top */}
+      {/* Glossy Strawberries on Top */}
       {STRAWBERRIES.map((pos, idx) => (
-        <VoxelStrawberry key={idx} position={pos} />
+        <Strawberry key={idx} position={pos} />
       ))}
 
-      {/* A few pastel sprinkles */}
-      {SPRINKLES.map((s, idx) => (
-        <mesh key={idx} position={s.pos}>
-          <boxGeometry args={[0.07, 0.025, 0.035]} />
-          <meshLambertMaterial color={s.color} />
-        </mesh>
-      ))}
-
-      {/* Lit Voxel Candles */}
+      {/* Candles */}
       {CANDLE_POSITIONS.map((pos, idx) => (
-        <VoxelCandle
+        <SmoothCandle
           key={idx}
           position={pos}
           color={CANDLE_COLORS[idx]}
@@ -404,19 +460,36 @@ function VoxelCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
 }
 
 export default function Cake3D({ candlesLit, sliceOut, onBlow, onCakeClick }) {
+  const controlsRef = useRef();
+
+  const handleWheel = (e) => {
+    if (!controlsRef.current) return;
+    if (e.deltaX !== 0) {
+      const currentAzimuth = controlsRef.current.getAzimuthalAngle();
+      controlsRef.current.setAzimuthalAngle(currentAzimuth + e.deltaX * 0.0045);
+    }
+    if (e.deltaY !== 0) {
+      const currentPolar = controlsRef.current.getPolarAngle();
+      const nextPolar = Math.max(0.01, Math.min(Math.PI - 0.01, currentPolar - e.deltaY * 0.0035));
+      controlsRef.current.setPolarAngle(nextPolar);
+    }
+    controlsRef.current.update();
+  };
+
   return (
-    <div className="cake-canvas-stage">
+    <div className="cake-canvas-stage" onWheel={handleWheel}>
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [3.25, 2.55, 3.55], fov: 36 }}
+        camera={{ position: [3.2, 2.5, 3.3], fov: 36 }}
         gl={{ antialias: true, alpha: true, toneMapping: THREE.NoToneMapping }}
         style={{ background: 'transparent' }}
       >
-        <hemisphereLight args={['#ffffff', '#ffd1e3', 1.15]} />
-        <ambientLight intensity={0.7} color="#ffffff" />
-        <directionalLight position={[4, 7, 5]} intensity={0.45} color="#fff9f0" />
+        <hemisphereLight args={['#ffffff', '#ffd8e6', 1.1]} />
+        <ambientLight intensity={0.65} color="#fffaf5" />
+        <directionalLight position={[4, 7, 4]} intensity={0.65} color="#ffffff" />
+        <directionalLight position={[-4, 3, -3]} intensity={0.3} color="#ebe2ff" />
 
-        <VoxelCakeModel
+        <TastyCakeModel
           candlesLit={candlesLit}
           sliceOut={sliceOut}
           onBlow={onBlow}
@@ -424,14 +497,15 @@ export default function Cake3D({ candlesLit, sliceOut, onBlow, onCakeClick }) {
         />
 
         <OrbitControls
+          ref={controlsRef}
           enableZoom={false}
           enablePan={false}
           autoRotate
           autoRotateSpeed={0.75}
           enableDamping
           dampingFactor={0.07}
-          minPolarAngle={Math.PI / 4.2}
-          maxPolarAngle={Math.PI / 2.1}
+          minPolarAngle={0}
+          maxPolarAngle={Math.PI}
         />
       </Canvas>
     </div>

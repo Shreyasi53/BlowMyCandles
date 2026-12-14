@@ -7,12 +7,11 @@ import WishBox from './components/WishBox';
 import { useMicBlow } from './hooks/useMicBlow';
 
 function firePastelConfetti() {
-  const colors = ['#ffd1e3', '#e2d8ff', '#c9f4e2', '#ffe6a7', '#ff8fb8'];
+  const colors = ['#ffd8e6', '#ebe2ff', '#d7f5e6', '#ffe9c7', '#ff7fa8'];
 
   confetti({
-    particleCount: 70,
-    spread: 70,
-    shapes: ['square'],
+    particleCount: 75,
+    spread: 72,
     origin: { x: 0.3, y: 0.52 },
     colors,
   });
@@ -21,7 +20,6 @@ function firePastelConfetti() {
     confetti({
       particleCount: 45,
       spread: 85,
-      shapes: ['square'],
       origin: { x: 0.3, y: 0.42 },
       colors,
     });
