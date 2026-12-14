@@ -8,7 +8,7 @@ export function useMicBlow({ onBlow }) {
   const streamRef = useRef(null);
   const audioCtxRef = useRef(null);
   const rafRef = useRef(null);
-  const blowFramesRef = useRef(0);
+  const blowChargeRef = useRef(0);
   const onBlowRef = useRef(onBlow);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export function useMicBlow({ onBlow }) {
       audioCtxRef.current.close().catch(() => {});
       audioCtxRef.current = null;
     }
-    blowFramesRef.current = 0;
+    blowChargeRef.current = 0;
     setIsListening(false);
     setMicLevel(0);
   }, []);
@@ -37,51 +37,90 @@ export function useMicBlow({ onBlow }) {
     setError('');
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setError('Microphone not supported in this browser. Use "Tap to blow" instead.');
+      setError('Microphone not supported here. Click the candles instead!');
       return;
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
-      });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+        });
+      } catch {
+        // Fallback for browsers/devices that reject raw audio constraints
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
       streamRef.current = stream;
 
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
       audioCtxRef.current = audioCtx;
 
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.65;
       source.connect(analyser);
 
-      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      const freqData = new Uint8Array(analyser.frequencyBinCount);
+      const timeData = new Uint8Array(analyser.fftSize);
+
+      // Calibrate ambient room noise over the first 12 frames (~200ms)
+      let baseline = 0;
+      let calibFrames = 0;
+      blowChargeRef.current = 0;
       setIsListening(true);
 
       const tick = () => {
-        analyser.getByteFrequencyData(dataArray);
-        // Focus on lower-mid frequencies where breath/wind energy sits
-        let sum = 0;
-        const binCount = Math.min(28, dataArray.length);
-        for (let i = 0; i < binCount; i++) {
-          sum += dataArray[i];
-        }
-        const avg = sum / binCount;
-        const normalized = Math.min(100, Math.round((avg / 140) * 100));
-        setMicLevel(normalized);
+        analyser.getByteFrequencyData(freqData);
+        analyser.getByteTimeDomainData(timeData);
 
-        if (normalized >= 48) {
-          blowFramesRef.current += 1;
+        // Low-frequency wind/breath energy (bins 1..14)
+        let lowSum = 0;
+        for (let i = 1; i <= 14; i++) {
+          lowSum += freqData[i];
+        }
+        const lowAvg = lowSum / 14;
+
+        // Time-domain RMS volume
+        let sqSum = 0;
+        for (let i = 0; i < timeData.length; i++) {
+          const v = (timeData[i] - 128) / 128;
+          sqSum += v * v;
+        }
+        const rms = Math.sqrt(sqSum / timeData.length);
+
+        if (calibFrames < 12) {
+          baseline = (baseline * calibFrames + lowAvg) / (calibFrames + 1);
+          calibFrames += 1;
+          rafRef.current = requestAnimationFrame(tick);
+          return;
+        }
+
+        const aboveNoise = Math.max(0, lowAvg - baseline * 1.25 - 6);
+        const rmsAbove = Math.max(0, rms - 0.018);
+        const combinedLevel = Math.min(
+          100,
+          Math.round(Math.max((aboveNoise / 42) * 100, (rmsAbove / 0.055) * 100))
+        );
+        setMicLevel(combinedLevel);
+
+        // Require sustained breath above the noise floor (prevents false triggers)
+        if (combinedLevel >= 26) {
+          blowChargeRef.current += 10;
         } else {
-          blowFramesRef.current = Math.max(0, blowFramesRef.current - 1);
+          blowChargeRef.current = Math.max(0, blowChargeRef.current - 5);
         }
 
-        if (blowFramesRef.current >= 10) {
+        if (blowChargeRef.current >= 100) {
           stopListening();
           onBlowRef.current?.();
           return;
@@ -93,7 +132,7 @@ export function useMicBlow({ onBlow }) {
       rafRef.current = requestAnimationFrame(tick);
     } catch {
       stopListening();
-      setError('Mic access was denied or unavailable. Use "Tap to blow" below!');
+      setError('Mic access was denied. Click the candles to blow them out!');
     }
   }, [stopListening]);
 

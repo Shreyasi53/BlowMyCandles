@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { DUMMY_WISHES } from '../data/dummyWishes';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import PixelAvatar from './PixelAvatar';
 
 const MAX_NAME = 30;
@@ -17,15 +16,11 @@ function formatShortTime(isoString) {
 }
 
 export default function WishBox({ mobileOpen = false, onMobileClose }) {
-  const [wishes, setWishes] = useState(() =>
-    DUMMY_WISHES.map((item, idx) => ({
-      ...item,
-      likes: 3 + (idx * 2) % 5,
-      liked: false,
-    }))
-  );
+  const [wishes, setWishes] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [name, setName] = useState('');
   const [wish, setWish] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [isPaused, setIsPaused] = useState(
     typeof document !== 'undefined' ? document.hidden : false
@@ -38,23 +33,50 @@ export default function WishBox({ mobileOpen = false, onMobileClose }) {
   );
   const [adminSecret, setAdminSecret] = useState('');
 
-  // Pause polling when the tab is hidden
-  useEffect(() => {
-    const handleVisibility = () => setIsPaused(document.hidden);
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  const likedIdsRef = useRef(new Set());
+
+  const fetchWishes = useCallback(async () => {
+    try {
+      const res = await fetch('/api/wishes', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!Array.isArray(data.wishes)) return;
+
+      setWishes(
+        data.wishes.map((item) => ({
+          ...item,
+          liked: likedIdsRef.current.has(item._id),
+        }))
+      );
+    } catch {
+      // Keep current list on transient network errors
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
-  // 5-second polling slot (will call GET /api/wishes in the API step)
+  // Pause polling when the browser tab is hidden
   useEffect(() => {
-    if (isPaused) return undefined;
-    const timer = setInterval(() => {
-      // Backend sync will run here
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [isPaused]);
+    const handleVisibility = () => {
+      const hidden = document.hidden;
+      setIsPaused(hidden);
+      if (!hidden) {
+        fetchWishes();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [fetchWishes]);
 
-  const handleSubmit = (e) => {
+  // Initial fetch + 5-second polling while tab is visible
+  useEffect(() => {
+    fetchWishes();
+    if (isPaused) return undefined;
+    const timer = setInterval(fetchWishes, 5000);
+    return () => clearInterval(timer);
+  }, [isPaused, fetchWishes]);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanName = name.trim();
     const cleanWish = wish.trim();
@@ -64,8 +86,9 @@ export default function WishBox({ mobileOpen = false, onMobileClose }) {
       return;
     }
 
-    const newEntry = {
-      _id: `local-${Date.now()}`,
+    const tempId = `temp-${Date.now()}`;
+    const optimisticEntry = {
+      _id: tempId,
       name: cleanName.slice(0, MAX_NAME),
       wish: cleanWish.slice(0, MAX_WISH),
       createdAt: new Date().toISOString(),
@@ -73,32 +96,96 @@ export default function WishBox({ mobileOpen = false, onMobileClose }) {
       liked: false,
     };
 
-    // Show own wish immediately at the top
-    setWishes((prev) => [newEntry, ...prev]);
+    // Show user's own wish immediately at the top
+    setWishes((prev) => [optimisticEntry, ...prev]);
     setWish('');
     setFeedback('');
+    setIsSubmitting(true);
+
+    try {
+      const res = await fetch('/api/wishes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: optimisticEntry.name, wish: optimisticEntry.wish }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setWishes((prev) => prev.filter((item) => item._id !== tempId));
+        setFeedback(data.error || 'Could not post wish. Please try again.');
+        return;
+      }
+
+      if (data.wish) {
+        setWishes((prev) =>
+          prev.map((item) =>
+            item._id === tempId ? { ...data.wish, liked: false } : item
+          )
+        );
+      }
+    } catch {
+      setWishes((prev) => prev.filter((item) => item._id !== tempId));
+      setFeedback('Network error. Could not post wish.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const toggleHeart = (id) => {
+  const toggleHeart = async (id) => {
+    const target = wishes.find((item) => item._id === id);
+    if (!target || id.startsWith('temp-')) return;
+
+    const nextLiked = !target.liked;
+    const delta = nextLiked ? 1 : -1;
+
+    if (nextLiked) {
+      likedIdsRef.current.add(id);
+    } else {
+      likedIdsRef.current.delete(id);
+    }
+
     setWishes((prev) =>
-      prev.map((item) => {
-        if (item._id !== id) return item;
-        const nextLiked = !item.liked;
-        return {
-          ...item,
-          liked: nextLiked,
-          likes: nextLiked ? item.likes + 1 : Math.max(0, item.likes - 1),
-        };
-      })
+      prev.map((item) =>
+        item._id === id
+          ? { ...item, liked: nextLiked, likes: Math.max(0, item.likes + delta) }
+          : item
+      )
     );
+
+    try {
+      await fetch('/api/wishes', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, delta }),
+      });
+    } catch {
+      // Non-critical UI interaction
+    }
   };
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (!adminSecret.trim()) {
       setFeedback('Enter admin secret to delete comments.');
       return;
     }
-    setWishes((prev) => prev.filter((item) => item._id !== id));
+
+    try {
+      const res = await fetch(`/api/wishes?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-secret': adminSecret },
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback(data.error || 'Delete failed.');
+        return;
+      }
+
+      setWishes((prev) => prev.filter((item) => item._id !== id));
+      setFeedback('');
+    } catch {
+      setFeedback('Network error while deleting.');
+    }
   };
 
   return (
@@ -123,7 +210,7 @@ export default function WishBox({ mobileOpen = false, onMobileClose }) {
       </div>
 
       {isAdminMode && (
-        <div style={{ padding: '8px 12px', borderBottom: '3px solid #2f223d', background: '#fff9f0' }}>
+        <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(70,50,68,0.12)', background: '#fff9f0' }}>
           <input
             type="password"
             className="px-input"
@@ -136,43 +223,49 @@ export default function WishBox({ mobileOpen = false, onMobileClose }) {
 
       {/* Scrollable Instagram-style comments list */}
       <div className="comments-scroll" aria-live="polite">
-        {wishes.map((item) => (
-          <article key={item._id} className="ig-comment">
-            <PixelAvatar name={item.name} />
+        {isLoading ? (
+          <p className="cake-status-msg">Loading wishes...</p>
+        ) : wishes.length === 0 ? (
+          <p className="cake-status-msg">No wishes yet—be the first to leave one!</p>
+        ) : (
+          wishes.map((item) => (
+            <article key={item._id} className="ig-comment">
+              <PixelAvatar name={item.name} />
 
-            <div className="ig-body">
-              <div className="ig-top">
-                <span className="ig-name">{item.name}</span>
-                <time className="ig-time" dateTime={item.createdAt}>
-                  {formatShortTime(item.createdAt)}
-                </time>
-                {isAdminMode && (
-                  <button
-                    type="button"
-                    className="px-btn sm pink"
-                    onClick={() => handleDelete(item._id)}
-                  >
-                    Del
-                  </button>
-                )}
+              <div className="ig-body">
+                <div className="ig-top">
+                  <span className="ig-name">{item.name}</span>
+                  <time className="ig-time" dateTime={item.createdAt}>
+                    {formatShortTime(item.createdAt)}
+                  </time>
+                  {isAdminMode && (
+                    <button
+                      type="button"
+                      className="px-btn sm pink"
+                      onClick={() => handleDelete(item._id)}
+                    >
+                      Del
+                    </button>
+                  )}
+                </div>
+                <p className="ig-text">{item.wish}</p>
               </div>
-              <p className="ig-text">{item.wish}</p>
-            </div>
 
-            <div className="ig-actions">
-              <button
-                type="button"
-                className={`heart-btn ${item.liked ? 'liked' : ''}`}
-                aria-label={item.liked ? 'Unlike wish' : 'Like wish'}
-                aria-pressed={item.liked}
-                onClick={() => toggleHeart(item._id)}
-              >
-                {item.liked ? '♥' : '♡'}
-              </button>
-              <span className="heart-count">{item.likes}</span>
-            </div>
-          </article>
-        ))}
+              <div className="ig-actions">
+                <button
+                  type="button"
+                  className={`heart-btn ${item.liked ? 'liked' : ''}`}
+                  aria-label={item.liked ? 'Unlike wish' : 'Like wish'}
+                  aria-pressed={item.liked}
+                  onClick={() => toggleHeart(item._id)}
+                >
+                  {item.liked ? '♥' : '♡'}
+                </button>
+                <span className="heart-count">{item.likes}</span>
+              </div>
+            </article>
+          ))
+        )}
       </div>
 
       {/* Fixed bottom comment composer */}
@@ -204,8 +297,8 @@ export default function WishBox({ mobileOpen = false, onMobileClose }) {
             aria-label="Your birthday wish"
             required
           />
-          <button type="submit" className="px-btn pink">
-            Post
+          <button type="submit" className="px-btn pink" disabled={isSubmitting}>
+            {isSubmitting ? '...' : 'Post'}
           </button>
         </div>
 
