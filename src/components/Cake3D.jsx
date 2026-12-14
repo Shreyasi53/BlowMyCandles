@@ -1,5 +1,5 @@
-import { useMemo, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 
@@ -459,6 +459,24 @@ function TastyCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
   );
 }
 
+function ResponsiveCamera({ controlsRef }) {
+  const { camera, size } = useThree();
+
+  useEffect(() => {
+    const aspect = size.width / Math.max(1, size.height);
+    // Keep desktop (>= 1) at the exact current framing; pull back on narrow portrait phones
+    const scale = aspect < 1 ? Math.min(1.65, 1 / Math.max(0.6, aspect)) : 1;
+    const baseDist = 4.58; // sqrt(2.8^2 + 2.2^2 + 2.9^2)
+    const dir = camera.position.clone().normalize();
+    if (dir.lengthSq() === 0) dir.set(0.61, 0.48, 0.63).normalize();
+    camera.position.copy(dir.multiplyScalar(baseDist * scale));
+    camera.updateProjectionMatrix();
+    controlsRef.current?.update();
+  }, [size.width, size.height, camera, controlsRef]);
+
+  return null;
+}
+
 export default function Cake3D({ candlesLit, sliceOut, onBlow, onCakeClick }) {
   const controlsRef = useRef();
 
@@ -480,10 +498,11 @@ export default function Cake3D({ candlesLit, sliceOut, onBlow, onCakeClick }) {
     <div className="cake-canvas-stage" onWheel={handleWheel}>
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [3.2, 2.5, 3.3], fov: 36 }}
+        camera={{ position: [2.8, 2.2, 2.9], fov: 38 }}
         gl={{ antialias: true, alpha: true, toneMapping: THREE.NoToneMapping }}
-        style={{ background: 'transparent' }}
+        style={{ background: 'transparent', width: '100%', height: '100%' }}
       >
+        <ResponsiveCamera controlsRef={controlsRef} />
         <hemisphereLight args={['#ffffff', '#ffd8e6', 1.1]} />
         <ambientLight intensity={0.65} color="#fffaf5" />
         <directionalLight position={[4, 7, 4]} intensity={0.65} color="#ffffff" />

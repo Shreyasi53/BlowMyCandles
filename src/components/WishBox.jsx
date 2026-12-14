@@ -16,7 +16,7 @@ function formatShortTime(isoString) {
   return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-export default function WishBox() {
+export default function WishBox({ mobileOpen = false, onMobileClose }) {
   const [wishes, setWishes] = useState(() =>
     DUMMY_WISHES.map((item, idx) => ({
       ...item,
@@ -102,11 +102,24 @@ export default function WishBox() {
   };
 
   return (
-    <section className="pixel-panel" aria-labelledby="wishes-heading">
+    <section
+      className={`pixel-panel wishes-panel ${mobileOpen ? 'is-mobile-open' : ''}`}
+      aria-labelledby="wishes-heading"
+    >
       <div className="panel-header mint">
         <h2 id="wishes-heading" className="panel-title">
           Birthday Wishes
         </h2>
+        {onMobileClose && (
+          <button
+            type="button"
+            className="px-btn sm mobile-close-btn"
+            onClick={onMobileClose}
+            aria-label="Close wishes"
+          >
+            ✕
+          </button>
+        )}
       </div>
 
       {isAdminMode && (
