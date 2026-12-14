@@ -297,22 +297,17 @@ body {
   text-align: center;
 }
 
-/* Slice popup centered over the cake so layout doesn't move */
+/* Slice popup placed below the cake so it doesn't cover it */
 .slice-popup {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(90%, 330px);
+  width: min(100%, 330px);
   background: var(--cream);
   border: var(--border);
   box-shadow: var(--shadow);
-  padding: 14px 16px;
-  z-index: 12;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   text-align: center;
 }
 

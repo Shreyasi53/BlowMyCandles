@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import Cake3D from './components/Cake3D';
 import PixelGirl from './components/PixelGirl';
@@ -33,6 +33,7 @@ export default function App() {
   const [sliceOut, setSliceOut] = useState(false);
   const [showSlicePopup, setShowSlicePopup] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+  const popupTimerRef = useRef(null);
 
   const blowOutCandles = useCallback(() => {
     setCandlesLit((lit) => {
@@ -47,16 +48,24 @@ export default function App() {
   });
 
   const handleCakeClick = () => {
-    if (candlesLit) return;
+    if (candlesLit || sliceOut) return;
     setSliceOut(true);
-    setShowSlicePopup(true);
+    clearTimeout(popupTimerRef.current);
+    popupTimerRef.current = setTimeout(() => {
+      setShowSlicePopup(true);
+    }, 1500);
   };
 
   const handleRelight = () => {
+    clearTimeout(popupTimerRef.current);
     setCandlesLit(true);
     setSliceOut(false);
     setShowSlicePopup(false);
   };
+
+  useEffect(() => {
+    return () => clearTimeout(popupTimerRef.current);
+  }, []);
 
   return (
     <div className="pixel-shell">
@@ -89,19 +98,6 @@ export default function App() {
             onCakeClick={handleCakeClick}
           />
 
-          {showSlicePopup && (
-            <div className="slice-popup" role="status">
-              <p>Here&apos;s the sweetest piece of my day, for you 🍰</p>
-              <button
-                type="button"
-                className="px-btn sm mint"
-                onClick={() => setShowSlicePopup(false)}
-              >
-                Aww, thanks!
-              </button>
-            </div>
-          )}
-
           <div className="cake-actions-bar">
             {candlesLit ? (
               <div className="btn-row">
@@ -110,10 +106,7 @@ export default function App() {
                   className="px-btn pink"
                   onClick={isListening ? stopListening : startListening}
                 >
-                  {isListening ? 'Stop Mic' : 'Blow the candles'}
-                </button>
-                <button type="button" className="px-btn mint" onClick={blowOutCandles}>
-                  Tap to blow
+                  {isListening ? 'Stop mic' : 'Blow with mic'}
                 </button>
               </div>
             ) : (
@@ -136,6 +129,19 @@ export default function App() {
                   <div className="mic-fill" style={{ width: `${micLevel}%` }} />
                 </div>
                 <span>{micLevel}%</span>
+              </div>
+            )}
+
+            {showSlicePopup && (
+              <div className="slice-popup" role="status">
+                <p>Here&apos;s the sweetest piece of my day, for you 🍰</p>
+                <button
+                  type="button"
+                  className="px-btn sm mint"
+                  onClick={() => setShowSlicePopup(false)}
+                >
+                  Aww, thanks!
+                </button>
               </div>
             )}
 

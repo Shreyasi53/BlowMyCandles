@@ -3,37 +3,32 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 
+const STEP = 0.105;
+const VOXEL_SIZE = 0.102;
+
 const CANDLE_POSITIONS = [
-  [-0.52, 1.14, -0.35],
-  [0.12, 1.14, -0.62],
-  [-0.52, 1.14, 0.42],
-  [-0.12, 1.14, 0.05],
+  [-0.32, 1.16, -0.25],
+  [0.05, 1.16, -0.38],
+  [-0.36, 1.16, 0.24],
 ];
 
-const CANDLE_COLORS = ['#c9f4e2', '#ffd1e3', '#e2d8ff', '#ffe6a7'];
+const CANDLE_COLORS = ['#c9f4e2', '#ffd1e3', '#e2d8ff'];
 
-function VoxelBatch({ voxels, size = 0.184 }) {
-  const meshRef = useRef();
+const STRAWBERRIES = [
+  [-0.18, 1.16, -0.04],
+  [-0.42, 1.16, 0.02],
+  [0.24, 1.16, -0.18],
+];
 
-  const colorGroups = useMemo(() => {
-    const map = new Map();
-    for (const v of voxels) {
-      if (!map.has(v.color)) map.set(v.color, []);
-      map.get(v.color).push(v.pos);
-    }
-    return Array.from(map.entries());
-  }, [voxels]);
+const SPRINKLES = [
+  { pos: [-0.08, 1.15, 0.28], color: '#c9f4e2' },
+  { pos: [-0.26, 1.15, -0.44], color: '#fff9f0' },
+  { pos: [0.16, 1.15, -0.04], color: '#e2d8ff' },
+  { pos: [-0.48, 1.15, -0.14], color: '#fff9f0' },
+  { pos: [-0.14, 1.15, 0.44], color: '#ffe6a7' },
+];
 
-  return (
-    <group ref={meshRef}>
-      {colorGroups.map(([color, positions]) => (
-        <ColorInstances key={color} color={color} positions={positions} size={size} />
-      ))}
-    </group>
-  );
-}
-
-function ColorInstances({ color, positions, size }) {
+function ColorInstances({ color, positions }) {
   const instRef = useRef();
 
   useEffect(() => {
@@ -48,10 +43,29 @@ function ColorInstances({ color, positions, size }) {
   }, [positions]);
 
   return (
-    <instancedMesh ref={instRef} args={[null, null, positions.length]} castShadow receiveShadow>
-      <boxGeometry args={[size, size, size]} />
-      <meshStandardMaterial color={color} roughness={0.55} />
+    <instancedMesh ref={instRef} args={[null, null, positions.length]}>
+      <boxGeometry args={[VOXEL_SIZE, VOXEL_SIZE, VOXEL_SIZE]} />
+      <meshLambertMaterial color={color} />
     </instancedMesh>
+  );
+}
+
+function VoxelBatch({ voxels }) {
+  const colorGroups = useMemo(() => {
+    const map = new Map();
+    for (const v of voxels) {
+      if (!map.has(v.color)) map.set(v.color, []);
+      map.get(v.color).push(v.pos);
+    }
+    return Array.from(map.entries());
+  }, [voxels]);
+
+  return (
+    <group>
+      {colorGroups.map(([color, positions]) => (
+        <ColorInstances key={color} color={color} positions={positions} />
+      ))}
+    </group>
   );
 }
 
@@ -73,7 +87,7 @@ function PixelSmoke({ basePosition, index, active }) {
       return;
     }
 
-    progressRef.current += delta * 0.48;
+    progressRef.current += delta * 0.5;
     const t = progressRef.current;
 
     if (t >= 1) {
@@ -82,21 +96,21 @@ function PixelSmoke({ basePosition, index, active }) {
     }
 
     cubeRef.current.visible = true;
-    const stepX = Math.round(Math.sin(t * 7 + index) * 2) * 0.03;
+    const stepX = Math.round(Math.sin(t * 7 + index) * 2) * 0.025;
     cubeRef.current.position.set(
       basePosition[0] + stepX,
-      basePosition[1] + 0.56 + t * 0.95,
+      basePosition[1] + 0.44 + t * 0.85,
       basePosition[2]
     );
-    const s = 0.09 + t * 0.11;
+    const s = 0.075 + t * 0.09;
     cubeRef.current.scale.set(s, s, s);
-    cubeRef.current.material.opacity = (1 - t) * 0.7;
+    cubeRef.current.material.opacity = (1 - t) * 0.72;
   });
 
   return (
     <mesh ref={cubeRef} visible={false}>
       <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color="#d8cee8" transparent opacity={0.65} depthWrite={false} />
+      <meshBasicMaterial color="#cfc6dc" transparent opacity={0.7} depthWrite={false} />
     </mesh>
   );
 }
@@ -104,25 +118,20 @@ function PixelSmoke({ basePosition, index, active }) {
 function VoxelCandle({ position, color, index, lit, onBlow }) {
   const flameGroupRef = useRef();
   const tipRef = useRef();
-  const lightRef = useRef();
 
   useFrame(({ clock }) => {
     if (!lit) return;
     const t = clock.getElapsedTime() + index * 1.7;
-    // Discrete pixel-like flicker steps
     const step = Math.floor(t * 10);
-    const flickerY = 1 + (step % 3 === 0 ? 0.22 : step % 2 === 0 ? -0.08 : 0.08);
-    const shiftX = step % 4 === 0 ? 0.015 : step % 4 === 2 ? -0.015 : 0;
+    const flickerY = 1 + (step % 3 === 0 ? 0.24 : step % 2 === 0 ? -0.08 : 0.08);
+    const shiftX = step % 4 === 0 ? 0.012 : step % 4 === 2 ? -0.012 : 0;
 
     if (flameGroupRef.current) {
       flameGroupRef.current.scale.set(1, flickerY, 1);
-      flameGroupRef.current.position.set(position[0] + shiftX, position[1] + 0.52, position[2]);
+      flameGroupRef.current.position.set(position[0] + shiftX, position[1] + 0.39, position[2]);
     }
     if (tipRef.current) {
-      tipRef.current.position.y = 0.16 + (step % 2) * 0.03;
-    }
-    if (lightRef.current) {
-      lightRef.current.intensity = 0.85 + Math.sin(t * 14) * 0.22;
+      tipRef.current.position.y = 0.14 + (step % 2) * 0.03;
     }
   });
 
@@ -141,54 +150,40 @@ function VoxelCandle({ position, color, index, lit, onBlow }) {
         document.body.style.cursor = 'auto';
       }}
     >
-      {/* Candle body */}
-      <mesh position={[position[0], position[1] + 0.23, position[2]]} castShadow>
-        <boxGeometry args={[0.14, 0.46, 0.14]} />
-        <meshStandardMaterial color={color} roughness={0.45} />
+      {/* Candle stick */}
+      <mesh position={[position[0], position[1] + 0.17, position[2]]}>
+        <boxGeometry args={[0.1, 0.34, 0.1]} />
+        <meshLambertMaterial color={color} />
       </mesh>
 
       {/* Pixel wick */}
-      <mesh position={[position[0], position[1] + 0.49, position[2]]}>
-        <boxGeometry args={[0.035, 0.07, 0.035]} />
-        <meshStandardMaterial color="#2f223d" />
+      <mesh position={[position[0], position[1] + 0.365, position[2]]}>
+        <boxGeometry args={[0.028, 0.055, 0.028]} />
+        <meshBasicMaterial color="#2f223d" />
       </mesh>
 
-      {/* Clear flickering pixel flame */}
+      {/* Flickering pixel flame */}
       {lit && (
-        <>
-          <group ref={flameGroupRef} position={[position[0], position[1] + 0.52, position[2]]}>
-            {/* Outer orange flame base */}
-            <mesh position={[0, 0.05, 0]}>
-              <boxGeometry args={[0.13, 0.12, 0.13]} />
-              <meshBasicMaterial color="#ff8c24" />
-            </mesh>
-            {/* Bright yellow core */}
-            <mesh position={[0, 0.07, 0]}>
-              <boxGeometry args={[0.08, 0.12, 0.08]} />
-              <meshBasicMaterial color="#fff394" />
-            </mesh>
-            {/* Top dancing pixel tip */}
-            <mesh ref={tipRef} position={[0, 0.16, 0]}>
-              <boxGeometry args={[0.06, 0.07, 0.06]} />
-              <meshBasicMaterial color="#ffae42" />
-            </mesh>
-          </group>
-
-          <pointLight
-            ref={lightRef}
-            position={[position[0], position[1] + 0.72, position[2]]}
-            color="#ffbe6b"
-            intensity={0.9}
-            distance={3.2}
-            decay={2}
-          />
-        </>
+        <group ref={flameGroupRef} position={[position[0], position[1] + 0.39, position[2]]}>
+          <mesh position={[0, 0.045, 0]}>
+            <boxGeometry args={[0.1, 0.1, 0.1]} />
+            <meshBasicMaterial color="#ff8c24" />
+          </mesh>
+          <mesh position={[0, 0.06, 0]}>
+            <boxGeometry args={[0.065, 0.1, 0.065]} />
+            <meshBasicMaterial color="#fff394" />
+          </mesh>
+          <mesh ref={tipRef} position={[0, 0.14, 0]}>
+            <boxGeometry args={[0.05, 0.06, 0.05]} />
+            <meshBasicMaterial color="#ffae42" />
+          </mesh>
+        </group>
       )}
 
-      {/* Pixel smoke cubes when blown out */}
+      {/* Pixel smoke cubes */}
       <PixelSmoke basePosition={position} index={index} active={!lit} />
       <PixelSmoke
-        basePosition={[position[0] + 0.04, position[1] + 0.1, position[2] - 0.03]}
+        basePosition={[position[0] + 0.03, position[1] + 0.08, position[2] - 0.02]}
         index={index + 4}
         active={!lit}
       />
@@ -196,57 +191,105 @@ function VoxelCandle({ position, color, index, lit, onBlow }) {
   );
 }
 
-function buildWedgeCakeVoxels() {
+function VoxelStrawberry({ position }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.045, 0]}>
+        <boxGeometry args={[0.12, 0.1, 0.12]} />
+        <meshLambertMaterial color="#ff5c8a" />
+      </mesh>
+      <mesh position={[0, 0.11, 0]}>
+        <boxGeometry args={[0.08, 0.04, 0.08]} />
+        <meshLambertMaterial color="#ff759c" />
+      </mesh>
+      <mesh position={[0, 0.14, 0]}>
+        <boxGeometry args={[0.09, 0.035, 0.09]} />
+        <meshLambertMaterial color="#7fdcb6" />
+      </mesh>
+    </group>
+  );
+}
+
+function buildTwoTierCakeVoxels() {
   const main = [];
   const slice = [];
-  const step = 0.19;
 
-  for (let gx = -6; gx <= 6; gx++) {
-    for (let gz = -6; gz <= 6; gz++) {
+  for (let gx = -11; gx <= 11; gx++) {
+    for (let gz = -11; gz <= 11; gz++) {
       const dist = Math.sqrt(gx * gx + gz * gz);
-      if (dist > 6.2) continue;
+      if (dist > 10.3) continue;
 
       let angle = Math.atan2(gz, gx);
       if (angle < 0) angle += Math.PI * 2;
 
-      // 60-degree wedge slice (0 to PI/3)
-      const isSlice = angle >= 0 && angle < Math.PI / 3;
+      // Narrow ~1/8 wedge (45 deg) facing the viewer (22.5 deg to 67.5 deg)
+      const isSlice = angle >= Math.PI / 8 && angle < (3 * Math.PI) / 8;
       const target = isSlice ? slice : main;
-      const isOuter = dist >= 5.15;
 
-      const px = gx * step;
-      const pz = gz * step;
+      const px = gx * STEP;
+      const pz = gz * STEP;
+
+      // Bottom tier (gy 0..5)
+      const isBottomOuter = dist >= 9.15;
+      const bottomDrip = Math.sin(angle * 7 + 0.4) > 0.15;
 
       for (let gy = 0; gy <= 5; gy++) {
-        const py = gy * step + 0.1;
-        let color = '#fff3dc';
+        const py = gy * STEP + 0.06;
+        let color;
 
-        if (gy <= 1) {
-          // Bottom layer: lavender sponge inside, baby-pink frosting outside
-          color = isOuter ? '#ffd1e3' : '#c7b8ff';
-          if (isOuter && gy === 1 && (gx + gz) % 2 === 0) {
-            color = '#c9f4e2'; // Mint drip accent
-          }
-        } else if (gy === 2) {
-          // Middle cream filling inside, baby-pink frosting outside
-          color = isOuter ? '#ffb3d1' : '#fff9f0';
-        } else if (gy <= 4) {
-          // Upper layer: warm cream sponge inside, baby-pink frosting outside
-          color = isOuter ? '#ffd1e3' : '#ffe6a7';
-        } else {
-          // Top icing cap: baby pink with mint border & pixel sprinkles
-          if (isOuter) {
-            color = '#c9f4e2';
-          } else if ((gx * 3 + gz * 5) % 7 === 0) {
-            color = '#ffffff';
-          } else if ((gx * 5 + gz * 2) % 9 === 0) {
-            color = '#c7b8ff';
+        if (isBottomOuter) {
+          if (gy === 5) {
+            color = '#c9f4e2'; // Mint top rim
+          } else if (gy === 4 && bottomDrip) {
+            color = '#c9f4e2'; // Uneven mint drip
           } else {
-            color = '#ffb3d1';
+            color = '#e2d8ff'; // Solid pastel lavender side
+          }
+        } else {
+          // Inner cream & lavender layers visible when slice slides out
+          if (gy === 2 || gy === 5) {
+            color = '#fff9f0'; // Cream filling
+          } else if (gy === 3 || gy === 4) {
+            color = '#ffd1e3'; // Baby pink sponge
+          } else {
+            color = '#d5c7ff'; // Lavender sponge
           }
         }
 
         target.push({ pos: [px, py, pz], color });
+      }
+
+      // Top tier (smaller round tier, dist <= 7.2, gy 6..10)
+      if (dist <= 7.2) {
+        const isTopOuter = dist >= 6.1;
+        const drip1 = Math.sin(angle * 6 + 1.2) > -0.15;
+        const drip2 = Math.sin(angle * 10 + 0.5) > 0.45;
+
+        for (let gy = 6; gy <= 10; gy++) {
+          const py = gy * STEP + 0.06;
+          let color;
+
+          if (gy === 10) {
+            color = '#ffa6ca'; // Solid baby-pink top icing
+          } else if (isTopOuter) {
+            if (gy === 9 && drip1) {
+              color = '#ffa6ca'; // Uneven pink drip
+            } else if (gy === 8 && drip2) {
+              color = '#ffa6ca'; // Deeper pink drip
+            } else {
+              color = '#fff6e8'; // Soft cream side
+            }
+          } else {
+            // Inner cream & sponge layers
+            if (gy === 8) {
+              color = '#ffd1e3'; // Pink cream layer
+            } else {
+              color = '#fff9f0'; // Cream sponge
+            }
+          }
+
+          target.push({ pos: [px, py, pz], color });
+        }
       }
     }
   }
@@ -255,19 +298,19 @@ function buildWedgeCakeVoxels() {
 }
 
 function VoxelCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
-  const { main, slice } = useMemo(() => buildWedgeCakeVoxels(), []);
+  const { main, slice } = useMemo(() => buildTwoTierCakeVoxels(), []);
   const sliceGroupRef = useRef();
   const slideRef = useRef(0);
 
   useFrame((_, delta) => {
-    const target = sliceOut ? 0.92 : 0;
+    const target = sliceOut ? 1.05 : 0;
     slideRef.current = THREE.MathUtils.lerp(slideRef.current, target, Math.min(1, delta * 5.5));
     if (sliceGroupRef.current) {
-      // Slide straight out along the 30-degree wedge bisector (cos(30°)=0.866, sin(30°)=0.5)
+      // Slide out along 45 deg (cos(45)=0.707, sin(45)=0.707) toward the viewer
       sliceGroupRef.current.position.set(
-        slideRef.current * 0.866,
+        slideRef.current * 0.707,
         0,
-        slideRef.current * 0.5
+        slideRef.current * 0.707
       );
     }
   });
@@ -280,16 +323,30 @@ function VoxelCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
   };
 
   return (
-    <group position={[0, -0.52, 0]}>
-      {/* Voxel Cake Plate */}
-      <mesh position={[0, -0.05, 0]} receiveShadow>
-        <boxGeometry args={[2.95, 0.1, 2.95]} />
-        <meshStandardMaterial color="#fff9f0" roughness={0.45} />
+    <group position={[-0.12, -0.5, -0.12]}>
+      {/* Main Round Voxel Plate */}
+      <mesh position={[0, -0.04, 0]}>
+        <cylinderGeometry args={[1.38, 1.32, 0.08, 24]} />
+        <meshLambertMaterial color="#fff9f0" />
       </mesh>
-      <mesh position={[0, -0.12, 0]}>
-        <boxGeometry args={[3.05, 0.06, 3.05]} />
-        <meshStandardMaterial color="#2f223d" roughness={0.7} />
+      <mesh position={[0, -0.09, 0]}>
+        <cylinderGeometry args={[1.42, 1.38, 0.04, 24]} />
+        <meshLambertMaterial color="#d9cbe0" />
       </mesh>
+
+      {/* Small plate for the slid-out slice */}
+      {sliceOut && (
+        <group position={[1.15, -0.04, 1.15]}>
+          <mesh>
+            <cylinderGeometry args={[0.56, 0.52, 0.07, 18]} />
+            <meshLambertMaterial color="#fff9f0" />
+          </mesh>
+          <mesh position={[0, -0.045, 0]}>
+            <cylinderGeometry args={[0.59, 0.56, 0.03, 18]} />
+            <meshLambertMaterial color="#d9cbe0" />
+          </mesh>
+        </group>
+      )}
 
       {/* Main Cake Body */}
       <group
@@ -304,7 +361,7 @@ function VoxelCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
         <VoxelBatch voxels={main} />
       </group>
 
-      {/* Removable Wedge Slice */}
+      {/* Narrow 1/8 Wedge Slice */}
       <group
         ref={sliceGroupRef}
         onClick={handleCakeBodyClick}
@@ -317,6 +374,19 @@ function VoxelCakeModel({ candlesLit, sliceOut, onBlow, onCakeClick }) {
       >
         <VoxelBatch voxels={slice} />
       </group>
+
+      {/* Voxel Strawberries on top */}
+      {STRAWBERRIES.map((pos, idx) => (
+        <VoxelStrawberry key={idx} position={pos} />
+      ))}
+
+      {/* A few pastel sprinkles */}
+      {SPRINKLES.map((s, idx) => (
+        <mesh key={idx} position={s.pos}>
+          <boxGeometry args={[0.07, 0.025, 0.035]} />
+          <meshLambertMaterial color={s.color} />
+        </mesh>
+      ))}
 
       {/* Lit Voxel Candles */}
       {CANDLE_POSITIONS.map((pos, idx) => (
@@ -338,12 +408,13 @@ export default function Cake3D({ candlesLit, sliceOut, onBlow, onCakeClick }) {
     <div className="cake-canvas-stage">
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [2.55, 2.05, 2.75], fov: 38 }}
-        gl={{ antialias: true }}
+        camera={{ position: [3.25, 2.55, 3.55], fov: 36 }}
+        gl={{ antialias: true, alpha: true, toneMapping: THREE.NoToneMapping }}
+        style={{ background: 'transparent' }}
       >
-        <ambientLight intensity={candlesLit ? 0.84 : 0.72} color="#fff7ef" />
-        <directionalLight position={[4, 6, 4]} intensity={0.95} color="#ffffff" />
-        <directionalLight position={[-3, 3, -3]} intensity={0.45} color="#ffd1e3" />
+        <hemisphereLight args={['#ffffff', '#ffd1e3', 1.15]} />
+        <ambientLight intensity={0.7} color="#ffffff" />
+        <directionalLight position={[4, 7, 5]} intensity={0.45} color="#fff9f0" />
 
         <VoxelCakeModel
           candlesLit={candlesLit}
@@ -356,11 +427,11 @@ export default function Cake3D({ candlesLit, sliceOut, onBlow, onCakeClick }) {
           enableZoom={false}
           enablePan={false}
           autoRotate
-          autoRotateSpeed={0.85}
+          autoRotateSpeed={0.75}
           enableDamping
           dampingFactor={0.07}
           minPolarAngle={Math.PI / 4.2}
-          maxPolarAngle={Math.PI / 2.05}
+          maxPolarAngle={Math.PI / 2.1}
         />
       </Canvas>
     </div>
