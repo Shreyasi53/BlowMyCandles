@@ -31,11 +31,17 @@ export default function App() {
   const [showSlicePopup, setShowSlicePopup] = useState(false);
   const [mobileWishesOpen, setMobileWishesOpen] = useState(false);
   const popupTimerRef = useRef(null);
+  const blowAudioRef = useRef(null);
 
   const blowOutCandles = useCallback(() => {
     setCandlesLit((lit) => {
       if (!lit) return false;
       firePastelConfetti();
+      if (!blowAudioRef.current) {
+        blowAudioRef.current = new Audio('/music/happy-birthday.wav');
+      }
+      blowAudioRef.current.currentTime = 0;
+      blowAudioRef.current.play().catch(() => {});
       return false;
     });
   }, []);
@@ -55,13 +61,22 @@ export default function App() {
 
   const handleRelight = () => {
     clearTimeout(popupTimerRef.current);
+    if (blowAudioRef.current) {
+      blowAudioRef.current.pause();
+      blowAudioRef.current.currentTime = 0;
+    }
     setCandlesLit(true);
     setSliceOut(false);
     setShowSlicePopup(false);
   };
 
   useEffect(() => {
-    return () => clearTimeout(popupTimerRef.current);
+    return () => {
+      clearTimeout(popupTimerRef.current);
+      if (blowAudioRef.current) {
+        blowAudioRef.current.pause();
+      }
+    };
   }, []);
 
   return (

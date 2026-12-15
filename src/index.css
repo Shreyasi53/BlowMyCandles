@@ -818,6 +818,13 @@ body {
   font-weight: 600;
 }
 
+.girl-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
 .girl-music-btn {
   appearance: none;
   border: 1px solid rgba(255, 160, 195, 0.5);
@@ -829,8 +836,13 @@ body {
   display: grid;
   place-items: center;
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   flex-shrink: 0;
+}
+
+.girl-music-btn.ghost {
+  background: transparent;
+  border-color: rgba(70, 50, 68, 0.14);
 }
 
 /* Release Notes Modal */
