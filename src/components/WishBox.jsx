@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { MAX_NAME, MAX_WISH } from '../hooks/useWishes';
 import CommentItem from './CommentItem';
 
 const PAGE_SIZE = 15;
@@ -9,14 +8,10 @@ export default function WishBox({ wishesApi, onOpenWishModal }) {
     wishes,
     nowMs,
     isLoading,
-    isSubmitting,
-    submitWish,
     submitReply,
     toggleHeart,
     deleteWish,
   } = wishesApi;
-  const [name, setName] = useState('');
-  const [wish, setWish] = useState('');
   const [feedback, setFeedback] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
@@ -26,17 +21,6 @@ export default function WishBox({ wishesApi, onOpenWishModal }) {
       : false
   );
   const [adminSecret, setAdminSecret] = useState('');
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setFeedback('');
-    const result = await submitWish(name, wish);
-    if (result.ok) {
-      setWish('');
-    } else {
-      setFeedback(result.error);
-    }
-  };
 
   const handleDelete = async (id) => {
     const result = await deleteWish(id, adminSecret);
@@ -72,6 +56,11 @@ export default function WishBox({ wishesApi, onOpenWishModal }) {
             value={adminSecret}
             onChange={(e) => setAdminSecret(e.target.value)}
           />
+          {feedback && (
+            <p className="composer-error" style={{ marginTop: '6px' }}>
+              {feedback}
+            </p>
+          )}
         </div>
       )}
 
@@ -85,7 +74,7 @@ export default function WishBox({ wishesApi, onOpenWishModal }) {
               ♡
             </span>
             <p className="feed-empty-title">No birthday wishes yet</p>
-            <p className="feed-empty-sub">Be the first to leave a sweet note below.</p>
+            <p className="feed-empty-sub">Click &ldquo;♡ Wish Me&rdquo; above to leave a sweet note.</p>
           </div>
         ) : (
           <>
@@ -112,48 +101,6 @@ export default function WishBox({ wishesApi, onOpenWishModal }) {
           </>
         )}
       </div>
-
-      {/* Clean bottom submission bar */}
-      <form className="comment-composer" onSubmit={handleSubmit}>
-        <div className="composer-row">
-          <input
-            type="text"
-            className="px-input"
-            placeholder="Your name..."
-            maxLength={MAX_NAME}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-label="Your name"
-            required
-          />
-          <span className="char-pill">
-            {name.length}/{MAX_NAME}
-          </span>
-        </div>
-
-        <div className="composer-row">
-          <input
-            type="text"
-            className="px-input"
-            placeholder="Add a birthday wish..."
-            maxLength={MAX_WISH}
-            value={wish}
-            onChange={(e) => setWish(e.target.value)}
-            aria-label="Your birthday wish"
-            required
-          />
-          <button type="submit" className="px-btn pink" disabled={isSubmitting}>
-            {isSubmitting ? '...' : 'Send ♡'}
-          </button>
-        </div>
-
-        <div className="composer-footer">
-          <span className="char-pill">
-            {wish.length}/{MAX_WISH} chars
-          </span>
-          {feedback && <p className="composer-error">{feedback}</p>}
-        </div>
-      </form>
     </section>
   );
 }
