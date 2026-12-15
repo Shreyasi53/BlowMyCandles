@@ -44,6 +44,70 @@ body {
   min-height: 100dvh;
 }
 
+/* Handwriting Signature Loader */
+.sig-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, #fffdf0 0%, #fff7d6 55%, #fef2c8 100%);
+  transition: opacity 0.35s ease;
+}
+
+.sig-loader.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sig-loader-inner {
+  width: min(88vw, 380px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.sig-svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sig-stroke.is-heart {
+  stroke: #ff5c8a;
+  fill: rgba(255, 92, 138, 0.2);
+}
+
+@keyframes drawStroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.sig-progress-track {
+  width: 128px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(70, 50, 68, 0.14);
+  overflow: hidden;
+}
+
+.sig-progress-fill {
+  width: 0;
+  height: 100%;
+  background: var(--pink-accent);
+  animation-name: sigProgress;
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: forwards;
+}
+
+@keyframes sigProgress {
+  to {
+    width: 100%;
+  }
+}
+
 /* Single-screen desktop & mobile shell */
 .pixel-shell {
   position: relative;

@@ -4,6 +4,7 @@ import Cake3D from './components/Cake3D';
 import MobileWishModal from './components/MobileWishModal';
 import MobileWishesWall from './components/MobileWishesWall';
 import PixelGirl from './components/PixelGirl';
+import SignatureLoader from './components/SignatureLoader';
 import WishBox from './components/WishBox';
 import { useMicBlow } from './hooks/useMicBlow';
 import { useWishes } from './hooks/useWishes';
@@ -90,6 +91,7 @@ export default function App() {
 
   return (
     <div className="pixel-shell">
+      <SignatureLoader />
       <main className="split-grid">
         {/* Left Side: Open Pastel Cake Area (100dvh hero on phone) */}
         <section className="cake-zone" aria-label="Birthday Cake">
