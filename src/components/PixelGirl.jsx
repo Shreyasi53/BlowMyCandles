@@ -263,7 +263,16 @@ export default function PixelGirl({ candlesLit, sliceOut, showSliceMessage }) {
             aria-label={isPlaying ? 'Pause 22 by Taylor Swift' : 'Play 22 by Taylor Swift'}
             title={isPlaying ? 'Pause' : 'Play'}
           >
-            {isPlaying ? '⏸' : '▶'}
+            {isPlaying ? (
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                <path d="M8 5.5v13l11-6.5-11-6.5z" />
+              </svg>
+            )}
           </button>
           <button
             type="button"

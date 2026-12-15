@@ -73,9 +73,12 @@ export function useMicBlow({ onBlow }) {
       const freqData = new Uint8Array(analyser.frequencyBinCount);
       const timeData = new Uint8Array(analyser.fftSize);
 
-      // Calibrate ambient room noise over the first 12 frames (~200ms)
+      // Skip first 15 frames (~250ms) for mic hardware pop/AGC to settle,
+      // then calibrate ambient room noise over the next 20 frames (~330ms)
       let baseline = 0;
-      let calibFrames = 0;
+      let frameCount = 0;
+      const WARMUP_FRAMES = 15;
+      const CALIB_FRAMES = 20;
       blowChargeRef.current = 0;
       setIsListening(true);
 
@@ -83,12 +86,12 @@ export function useMicBlow({ onBlow }) {
         analyser.getByteFrequencyData(freqData);
         analyser.getByteTimeDomainData(timeData);
 
-        // Low-frequency wind/breath energy (bins 1..14)
+        // Low-frequency wind/breath rumble (bins 1..8)
         let lowSum = 0;
-        for (let i = 1; i <= 14; i++) {
+        for (let i = 1; i <= 8; i++) {
           lowSum += freqData[i];
         }
-        const lowAvg = lowSum / 14;
+        const lowAvg = lowSum / 8;
 
         // Time-domain RMS volume
         let sqSum = 0;
@@ -98,26 +101,31 @@ export function useMicBlow({ onBlow }) {
         }
         const rms = Math.sqrt(sqSum / timeData.length);
 
-        if (calibFrames < 12) {
-          baseline = (baseline * calibFrames + lowAvg) / (calibFrames + 1);
-          calibFrames += 1;
+        frameCount += 1;
+        if (frameCount <= WARMUP_FRAMES) {
+          rafRef.current = requestAnimationFrame(tick);
+          return;
+        }
+        if (frameCount <= WARMUP_FRAMES + CALIB_FRAMES) {
+          const idx = frameCount - WARMUP_FRAMES - 1;
+          baseline = (baseline * idx + lowAvg) / (idx + 1);
           rafRef.current = requestAnimationFrame(tick);
           return;
         }
 
-        const aboveNoise = Math.max(0, lowAvg - baseline * 1.25 - 6);
-        const rmsAbove = Math.max(0, rms - 0.018);
+        const aboveNoise = Math.max(0, lowAvg - baseline * 1.35 - 14);
+        const rmsAbove = Math.max(0, rms - 0.045);
         const combinedLevel = Math.min(
           100,
-          Math.round(Math.max((aboveNoise / 42) * 100, (rmsAbove / 0.055) * 100))
+          Math.round(Math.max((aboveNoise / 55) * 100, (rmsAbove / 0.1) * 100))
         );
         setMicLevel(combinedLevel);
 
-        // Require sustained breath above the noise floor (prevents false triggers)
-        if (combinedLevel >= 26) {
-          blowChargeRef.current += 10;
+        // Require ~20 frames (~350-450ms) of sustained blowing above the noise floor
+        if (combinedLevel >= 38) {
+          blowChargeRef.current += 5;
         } else {
-          blowChargeRef.current = Math.max(0, blowChargeRef.current - 5);
+          blowChargeRef.current = Math.max(0, blowChargeRef.current - 6);
         }
 
         if (blowChargeRef.current >= 100) {
