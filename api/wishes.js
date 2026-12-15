@@ -13,11 +13,21 @@ function sanitizePlainText(value) {
 }
 
 function serializeWish(doc) {
+  const replies = Array.isArray(doc.replies)
+    ? doc.replies.map((r) => ({
+        _id: String(r._id || ''),
+        name: String(r.name ?? ''),
+        text: String(r.text ?? ''),
+        createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
+      }))
+    : [];
+
   return {
     _id: String(doc._id),
     name: String(doc.name ?? ''),
     wish: String(doc.wish ?? ''),
     likes: typeof doc.likes === 'number' ? doc.likes : 0,
+    replies,
     createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : String(doc.createdAt),
   };
 }
@@ -39,7 +49,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       const docs = await wishes
-        .find({}, { projection: { name: 1, wish: 1, likes: 1, createdAt: 1 } })
+        .find({}, { projection: { name: 1, wish: 1, likes: 1, replies: 1, createdAt: 1 } })
         .sort({ createdAt: -1 })
         .limit(100)
         .toArray();
@@ -87,12 +97,49 @@ export default async function handler(req, res) {
     if (req.method === 'PATCH') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
       const id = typeof body.id === 'string' ? body.id.trim() : '';
-      const delta = body.delta === -1 ? -1 : 1;
 
       if (!ObjectId.isValid(id)) {
         return res.status(400).json({ error: 'Invalid wish id.' });
       }
 
+      if (body.reply && typeof body.reply === 'object') {
+        const ip = getClientIp(req);
+        const limit = await checkMongoRateLimit(db, ip);
+        if (!limit.allowed) {
+          res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+          return res.status(429).json({
+            error: `Too many requests! Try again in ${limit.retryAfterSeconds}s.`,
+          });
+        }
+
+        const replyName = sanitizePlainText(body.reply.name);
+        const replyText = sanitizePlainText(body.reply.text);
+        if (!replyName || !replyText) {
+          return res.status(400).json({ error: 'Name and reply are required.' });
+        }
+        if (replyName.length > MAX_NAME || replyText.length > MAX_WISH) {
+          return res.status(400).json({ error: 'Reply exceeds character limit.' });
+        }
+
+        const replyDoc = {
+          _id: new ObjectId(),
+          name: replyName,
+          text: replyText,
+          createdAt: new Date(),
+        };
+
+        const updated = await wishes.findOneAndUpdate(
+          { _id: new ObjectId(id) },
+          { $push: { replies: replyDoc } },
+          { returnDocument: 'after' }
+        );
+        if (!updated) {
+          return res.status(404).json({ error: 'Wish not found.' });
+        }
+        return res.status(200).json({ wish: serializeWish(updated) });
+      }
+
+      const delta = body.delta === -1 ? -1 : 1;
       const updated = await wishes.findOneAndUpdate(
         { _id: new ObjectId(id) },
         [{ $set: { likes: { $max: [0, { $add: [{ $ifNull: ['$likes', 0] }, delta] }] } } }],

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import Cake3D from './components/Cake3D';
+import MobileWishModal from './components/MobileWishModal';
+import MobileWishesWall from './components/MobileWishesWall';
 import PixelGirl from './components/PixelGirl';
 import WishBox from './components/WishBox';
 import { useMicBlow } from './hooks/useMicBlow';
+import { useWishes } from './hooks/useWishes';
 
 function firePastelConfetti() {
   const colors = ['#ffd8e6', '#ebe2ff', '#d7f5e6', '#ffe9c7', '#ff7fa8'];
@@ -29,9 +32,11 @@ export default function App() {
   const [candlesLit, setCandlesLit] = useState(true);
   const [sliceOut, setSliceOut] = useState(false);
   const [showSlicePopup, setShowSlicePopup] = useState(false);
-  const [mobileWishesOpen, setMobileWishesOpen] = useState(false);
+  const [mobileWishModalOpen, setMobileWishModalOpen] = useState(false);
   const popupTimerRef = useRef(null);
   const blowAudioRef = useRef(null);
+
+  const wishesApi = useWishes();
 
   const blowOutCandles = useCallback(() => {
     setCandlesLit((lit) => {
@@ -79,10 +84,14 @@ export default function App() {
     };
   }, []);
 
+  const scrollToWishes = () => {
+    document.getElementById('mobile-wishes-wall')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
     <div className="pixel-shell">
       <main className="split-grid">
-        {/* Left Side: Open Pastel Cake Area */}
+        {/* Left Side: Open Pastel Cake Area (100dvh hero on phone) */}
         <section className="cake-zone" aria-label="Birthday Cake">
           <h1 className="mobile-title">Blow My Candles</h1>
           <Cake3D
@@ -128,35 +137,46 @@ export default function App() {
 
             {error && <p className="cake-status-msg">{error}</p>}
           </div>
+
+          {/* Mobile-only down arrow (bottom-center) & Wish Me (bottom-right) */}
+          <button
+            type="button"
+            className="mobile-down-btn"
+            onClick={scrollToWishes}
+            aria-label="Scroll down to birthday wishes"
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 5v14" />
+              <path d="m19 12-7 7-7-7" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            className="px-btn pink mobile-wishes-fab"
+            onClick={() => setMobileWishModalOpen(true)}
+          >
+            ♡ Wish Me
+          </button>
         </section>
 
-        {/* Right Side: Instagram-style Comment Box (always shown on desktop, bottom sheet on mobile) */}
-        {mobileWishesOpen && (
-          <div
-            className="mobile-sheet-backdrop"
-            onClick={() => setMobileWishesOpen(false)}
-            aria-hidden="true"
-          />
-        )}
+        {/* Right Side: Desktop Wishes Panel */}
         <WishBox
-          mobileOpen={mobileWishesOpen}
-          onMobileClose={() => setMobileWishesOpen(false)}
+          wishesApi={wishesApi}
+          onOpenWishModal={() => setMobileWishModalOpen(true)}
         />
       </main>
 
-      {/* Mobile-only button to open the Wishes panel */}
-      {!mobileWishesOpen && (
-        <button
-          type="button"
-          className="px-btn pink mobile-wishes-fab"
-          onClick={() => setMobileWishesOpen(true)}
-          aria-label="Open birthday wishes"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-          </svg>
-          <span>Wishes</span>
-        </button>
+      {/* Mobile-only Wishes Wall below the cake */}
+      <MobileWishesWall wishesApi={wishesApi} />
+
+      {mobileWishModalOpen && (
+        <MobileWishModal
+          isSubmitting={wishesApi.isSubmitting}
+          onSubmit={wishesApi.submitWish}
+          onClose={() => setMobileWishModalOpen(false)}
+          onViewWishes={scrollToWishes}
+        />
       )}
 
       <PixelGirl

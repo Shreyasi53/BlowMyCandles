@@ -443,33 +443,246 @@ body {
 .comments-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 14px;
+  padding: 0 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   min-height: 250px;
 }
 
-.ig-comment {
+.admin-secret-bar {
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(70, 50, 68, 0.1);
+  background: #fffdf8;
+}
+
+.composer-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Continuous social-media comment feed (no per-comment cards) */
+.feed-surface {
+  background: #ffffff;
+  border: 1px solid rgba(70, 50, 68, 0.1);
+  border-radius: 12px;
+  padding: 0 14px;
+}
+
+.feed-comment {
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(70, 50, 68, 0.08);
+}
+
+.feed-comment:last-child {
+  border-bottom: none;
+}
+
+.feed-row {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 11px 13px;
-  background: #ffffff;
-  border: 1px solid rgba(70, 50, 68, 0.08);
-  border-radius: 10px;
-  box-shadow: 0 2px 10px rgba(114, 72, 102, 0.05);
+  gap: 11px;
+}
+
+.feed-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.feed-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.feed-username {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.feed-dot {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+
+.feed-time {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.feed-text {
+  margin: 3px 0 0;
+  font-size: 0.92rem;
+  line-height: 1.44;
+  color: var(--ink);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.feed-reply-trigger {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 4px 0 0;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.feed-reply-trigger:hover {
+  color: var(--pink-accent);
+}
+
+.feed-del-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0 4px;
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #c92a5e;
+  cursor: pointer;
+}
+
+.feed-like-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.heart-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  border-radius: 8px;
+  width: 30px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  font-size: 1.05rem;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.heart-btn:hover {
+  color: var(--pink-accent);
+}
+
+.heart-btn.liked {
+  color: #e64980;
+  animation: heartPop 0.28s ease;
+}
+
+@keyframes heartPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.heart-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.feed-replies {
+  margin: 10px 0 0 47px;
+  padding-left: 12px;
+  border-left: 2px solid rgba(255, 127, 168, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.feed-reply-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.feed-reply-item .pixel-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.76rem;
+}
+
+.feed-reply-form {
+  margin: 10px 0 0 47px;
+  padding-left: 12px;
+  border-left: 2px solid rgba(255, 127, 168, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.reply-input {
+  padding: 7px 10px;
+  font-size: 0.85rem;
+}
+
+.load-more-btn {
+  appearance: none;
+  width: 100%;
+  border: none;
+  border-top: 1px solid rgba(70, 50, 68, 0.08);
+  background: transparent;
+  color: var(--pink-accent);
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  font-weight: 700;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.feed-empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.feed-empty-icon {
+  display: inline-block;
+  font-size: 1.6rem;
+  color: var(--pink-accent);
+  margin-bottom: 6px;
+}
+
+.feed-empty-title {
+  margin: 0;
+  font-weight: 800;
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+
+.feed-empty-sub {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
 }
 
 .pixel-avatar {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
-  border-radius: 10px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   color: var(--ink);
   box-shadow: inset 0 0 0 1px rgba(70, 50, 68, 0.08);
 }
@@ -898,21 +1111,166 @@ body {
   color: var(--ink-muted);
 }
 
+/* Wish Submission Modal (centered on desktop, bottom-sheet on mobile) */
+.wish-modal-sheet {
+  background: #fffbfc;
+  border: 1px solid rgba(255, 170, 200, 0.45);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(70, 50, 68, 0.14);
+  width: min(100%, 440px);
+  overflow: hidden;
+}
+
+.wish-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(70, 50, 68, 0.08);
+  background: #fff5f8;
+}
+
+.wish-close-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+
+.wish-modal-form {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wish-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wish-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.wish-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.wish-submit-btn {
+  width: 100%;
+  padding: 11px 16px;
+}
+
+.wish-sent-box {
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.wish-sent-heart {
+  font-size: 1.8rem;
+  color: var(--pink-accent);
+  animation: heartPop 0.5s ease;
+}
+
+.wish-sent-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+/* Mobile bottom-center down arrow & bottom-right Wish Me */
+.mobile-down-btn,
+.mobile-wishes-fab,
+.mobile-wishes-wall {
+  display: none;
+}
+
 @media (max-width: 767px) {
+  .pixel-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    padding: 0 14px 28px;
+    gap: 0;
+  }
+
+  .wishes-panel {
+    display: none;
+  }
+
   .cake-zone {
+    position: relative;
+    height: 100dvh;
+    min-height: 100dvh;
     justify-content: center;
-    padding-top: 26px;
+    padding: 10px 0 120px;
   }
 
   .cake-canvas-stage {
-    margin-top: 12px;
+    margin-top: 8px;
     height: 44dvh;
   }
 
+  .mobile-down-btn {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    padding: 0;
+    cursor: pointer;
+    z-index: 35;
+    animation: bounceDown 1.8s ease-in-out infinite;
+  }
+
+  @keyframes bounceDown {
+    0%,
+    100% {
+      transform: translate(-50%, 0);
+    }
+    50% {
+      transform: translate(-50%, 5px);
+    }
+  }
+
+  .mobile-wishes-fab {
+    display: inline-flex;
+    position: absolute;
+    right: 4px;
+    bottom: 14px;
+    z-index: 35;
+    padding: 10px 16px;
+  }
+
   .pixel-girl-dock {
-    --pet-width: 132px;
+    position: absolute;
+    --pet-width: 136px;
     left: 10px;
-    bottom: 4px;
+    top: calc(100dvh - 138px);
+    bottom: auto;
   }
 
   .girl-bubble {
@@ -923,5 +1281,51 @@ body {
 
   .girl-bubble-text {
     font-size: 0.78rem;
+  }
+
+  .wish-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .wish-modal-sheet {
+    width: 100%;
+    border-radius: 16px 16px 0 0;
+    max-height: 85dvh;
+    overflow-y: auto;
+  }
+
+  .mobile-wish-textarea {
+    resize: vertical;
+    min-height: 84px;
+  }
+
+  .mobile-wishes-wall {
+    display: block;
+    min-height: 100dvh;
+    scroll-margin-top: 12px;
+    padding: 20px 0 36px;
+  }
+
+  .wall-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .wall-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 700;
+  }
+
+  .wall-subtitle {
+    margin: 2px 0 0;
+    font-size: 0.8rem;
+    color: var(--ink-muted);
+    font-weight: 700;
   }
 }
