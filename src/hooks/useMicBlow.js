@@ -121,9 +121,9 @@ export function useMicBlow({ onBlow }) {
         );
         setMicLevel(combinedLevel);
 
-        // Require ~20 frames (~350-450ms) of sustained blowing above the noise floor
-        if (combinedLevel >= 38) {
-          blowChargeRef.current += 5;
+        // Require ~29 frames (~500-650ms) of a solid blow above the noise floor
+        if (combinedLevel >= 48) {
+          blowChargeRef.current += 3.5;
         } else {
           blowChargeRef.current = Math.max(0, blowChargeRef.current - 6);
         }
