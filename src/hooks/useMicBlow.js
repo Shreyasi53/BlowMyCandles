@@ -73,6 +73,15 @@ export function useMicBlow({ onBlow }) {
       const freqData = new Uint8Array(analyser.frequencyBinCount);
       const timeData = new Uint8Array(analyser.fftSize);
 
+      const isMobile =
+        typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+      const noiseMargin = isMobile ? 14 : 6;
+      const rmsFloor = isMobile ? 0.045 : 0.015;
+      const noiseScale = isMobile ? 55 : 34;
+      const rmsScale = isMobile ? 0.1 : 0.05;
+      const triggerLevel = isMobile ? 48 : 30;
+      const chargeStep = isMobile ? 3.5 : 4.5;
+
       // Skip first 15 frames (~250ms) for mic hardware pop/AGC to settle,
       // then calibrate ambient room noise over the next 20 frames (~330ms)
       let baseline = 0;
@@ -113,17 +122,17 @@ export function useMicBlow({ onBlow }) {
           return;
         }
 
-        const aboveNoise = Math.max(0, lowAvg - baseline * 1.35 - 14);
-        const rmsAbove = Math.max(0, rms - 0.045);
+        const aboveNoise = Math.max(0, lowAvg - baseline * 1.35 - noiseMargin);
+        const rmsAbove = Math.max(0, rms - rmsFloor);
         const combinedLevel = Math.min(
           100,
-          Math.round(Math.max((aboveNoise / 55) * 100, (rmsAbove / 0.1) * 100))
+          Math.round(Math.max((aboveNoise / noiseScale) * 100, (rmsAbove / rmsScale) * 100))
         );
         setMicLevel(combinedLevel);
 
-        // Require ~29 frames (~500-650ms) of a solid blow above the noise floor
-        if (combinedLevel >= 48) {
-          blowChargeRef.current += 3.5;
+        // Require sustained blow above the noise floor
+        if (combinedLevel >= triggerLevel) {
+          blowChargeRef.current += chargeStep;
         } else {
           blowChargeRef.current = Math.max(0, blowChargeRef.current - 6);
         }

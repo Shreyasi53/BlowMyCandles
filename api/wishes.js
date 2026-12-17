@@ -140,14 +140,39 @@ export default async function handler(req, res) {
       }
 
       const delta = body.delta === -1 ? -1 : 1;
-      const updated = await wishes.findOneAndUpdate(
-        { _id: new ObjectId(id) },
-        [{ $set: { likes: { $max: [0, { $add: [{ $ifNull: ['$likes', 0] }, delta] }] } } }],
-        { returnDocument: 'after' }
-      );
+      const rawDeviceId = typeof body.deviceId === 'string' ? body.deviceId.trim().slice(0, 80) : '';
+      const likerKey = rawDeviceId ? `dev:${rawDeviceId}` : `ip:${getClientIp(req)}`;
+
+      let updated;
+      if (delta === 1) {
+        updated = await wishes.findOneAndUpdate(
+          { _id: new ObjectId(id), likedBy: { $ne: likerKey } },
+          {
+            $addToSet: { likedBy: likerKey },
+            $inc: { likes: 1 },
+          },
+          { returnDocument: 'after' }
+        );
+      } else {
+        updated = await wishes.findOneAndUpdate(
+          { _id: new ObjectId(id), likedBy: likerKey, likes: { $gt: 0 } },
+          {
+            $pull: { likedBy: likerKey },
+            $inc: { likes: -1 },
+          },
+          { returnDocument: 'after' }
+        );
+      }
 
       if (!updated) {
-        return res.status(404).json({ error: 'Wish not found.' });
+        const existing = await wishes.findOne(
+          { _id: new ObjectId(id) },
+          { projection: { name: 1, wish: 1, likes: 1, replies: 1, createdAt: 1 } }
+        );
+        if (!existing) {
+          return res.status(404).json({ error: 'Wish not found.' });
+        }
+        return res.status(200).json({ wish: serializeWish(existing), duplicate: true });
       }
 
       return res.status(200).json({ wish: serializeWish(updated) });

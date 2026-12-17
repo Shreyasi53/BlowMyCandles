@@ -17,6 +17,46 @@ export function formatRelativeTime(isoString, nowMs = Date.now()) {
   return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
+const DEVICE_ID_KEY = 'bmc_device_id';
+const LIKED_IDS_KEY = 'bmc_liked_wishes';
+
+function getOrCreateDeviceId() {
+  if (typeof window === 'undefined') return '';
+  try {
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) {
+      id =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return '';
+  }
+}
+
+function loadLikedIds() {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = localStorage.getItem(LIKED_IDS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveLikedIds(set) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(LIKED_IDS_KEY, JSON.stringify(Array.from(set)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function useWishes() {
   const [wishes, setWishes] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -26,7 +66,8 @@ export function useWishes() {
     typeof document !== 'undefined' ? document.hidden : false
   );
 
-  const likedIdsRef = useRef(new Set());
+  const likedIdsRef = useRef(loadLikedIds());
+  const deviceIdRef = useRef(getOrCreateDeviceId());
 
   const fetchWishes = useCallback(async () => {
     try {
@@ -138,17 +179,26 @@ export function useWishes() {
         delta = nextLiked ? 1 : -1;
         if (nextLiked) likedIdsRef.current.add(id);
         else likedIdsRef.current.delete(id);
+        saveLikedIds(likedIdsRef.current);
         return { ...item, liked: nextLiked, likes: Math.max(0, item.likes + delta) };
       })
     );
 
     if (!shouldPersist) return;
     try {
-      await fetch('/api/wishes', {
+      const res = await fetch('/api/wishes', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, delta }),
+        body: JSON.stringify({ id, delta, deviceId: deviceIdRef.current }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.wish) {
+        setWishes((prev) =>
+          prev.map((item) =>
+            item._id === id ? { ...data.wish, liked: likedIdsRef.current.has(id) } : item
+          )
+        );
+      }
     } catch {
       // Non-critical UI interaction
     }
